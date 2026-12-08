@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Deepfield — 아이디어 심층 군집</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="흩어진 아이디어 조각을 던지면 Wikipedia · Wikidata · Atlas Obscura에서 배경 지식과 논쟁점을 끌어와 의미가 가까운 것끼리 점 구름으로 묶어주는 아이디어 발상 도구.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#efefee;--fg:#141414;--dim:#7c7c78;--line:#00000017;--panel:#f6f6f4f0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;display:block;cursor:grab}
+canvas.drag{cursor:grabbing} canvas.point{cursor:pointer}
+.mono{font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;font-size:12px;font-weight:500}
+#brand{position:fixed;left:28px;top:24px;pointer-events:none}
+#brand b{font-size:13px;letter-spacing:.32em}
+#brand p{color:var(--dim);margin-top:4px}
+#credit{position:fixed;left:28px;top:70px;max-width:min(380px,calc(100vw - 56px));line-height:1.5;color:var(--dim);font-size:11px;pointer-events:none}
+#controls{position:fixed;right:28px;top:22px;display:flex;gap:18px;align-items:center;transition:right .5s cubic-bezier(.2,.8,.2,1)}
+body.open #controls{right:448px}
+#controls label{display:flex;gap:10px;align-items:center;color:var(--dim)}
+input[type=range]{accent-color:var(--fg);width:110px}
+button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;transition:background .2s,border-color .2s}
+button:hover{background:#0000000a;border-color:#00000040}
+button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+#bar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);width:min(560px,calc(100vw - 56px));transition:left .5s cubic-bezier(.2,.8,.2,1)}
+body.open #bar{left:calc(50% - 210px)}
+body.open #bar{width:min(560px,calc(100vw - 476px))}
+@media (max-width:1180px){body.open #controls{opacity:0;pointer-events:none}}
+#bar textarea{width:100%;resize:none;background:#ffffffa0;border:1px solid var(--line);border-radius:14px;color:var(--fg);font:inherit;font-size:15px;padding:14px 18px;height:52px;outline:none;transition:border-color .2s,height .25s}
+#bar textarea:focus{border-color:#00000045;height:84px}
+#bar small{display:block;text-align:center;color:var(--dim);margin-top:8px}
+#empty{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;color:var(--dim);text-align:center;font-size:16px}
+#empty em{display:block;font-style:normal;font-size:12px;margin-top:8px;opacity:.7}
+#tip{position:fixed;pointer-events:none;max-width:280px;background:#fafaf8f2;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;z-index:5}
+#tip.on{opacity:1;transform:none}
+#controls b{color:var(--fg);font-weight:600;min-width:30px}
+#trash{position:fixed;left:50%;bottom:110px;width:84px;height:84px;margin-left:-42px;border-radius:50%;border:1.5px dashed #141414;display:grid;place-items:center;font-size:12px;color:#141414;background:#efefeecc;opacity:0;transform:scale(.7);transition:opacity .2s,transform .2s,background .15s,color .15s;pointer-events:none;z-index:3}
+body.dragging #trash{opacity:1;transform:none}
+#trash.hot{background:#141414;color:#efefee;transform:scale(1.15)}
+#toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-12px);display:flex;gap:12px;align-items:center;background:#141414;color:#efefee;border-radius:999px;padding:7px 8px 7px 16px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:7}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{color:#efefee;border-color:#ffffff40;padding:4px 10px}
+#kwin{position:fixed;z-index:6;width:220px;font:600 13px Pretendard,"Malgun Gothic",sans-serif;color:var(--fg);background:#fff;border:1px solid #141414;border-radius:6px;padding:5px 9px;outline:none;opacity:0;pointer-events:none;transform:scale(.96);transition:opacity .15s,transform .15s}
+#kwin.on{opacity:1;pointer-events:auto;transform:none}
+.tension{border-left:2px solid #141414;padding:6px 0 8px 12px;margin:10px 0;transition:background .8s}
+.tension p{font-size:13px;color:#3a3a38;margin:4px 0}
+.tension.flash{background:#1414140f}
+#tip b{display:block;font-size:13px;margin-bottom:3px}
+#panel{position:fixed;top:0;right:0;bottom:0;width:420px;background:var(--panel);backdrop-filter:blur(14px);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .5s cubic-bezier(.2,.8,.2,1);overflow-y:auto;padding:28px 26px 60px;z-index:4}
+body.open #panel{transform:none}
+#panel header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:22px}
+#panel h2{font-size:22px;font-weight:700;line-height:1.25}
+#panel h2 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:10px;vertical-align:3px}
+#panel h4{color:var(--dim);margin:28px 0 12px;font-weight:400}
+.idea{border-top:1px solid var(--line);padding:16px 0}
+.idea .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.idea h3{font-size:15px;font-weight:600}
+.idea .src{color:var(--dim);font-size:12px;margin:2px 0 8px}
+.idea .src a{color:inherit}
+.idea p{color:#3a3a38;font-size:13px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.idea p.full{-webkit-line-clamp:unset}
+.x{border:0;color:var(--dim);padding:2px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font-size:12.5px;padding:5px 11px}
+.chips button::before{content:"+ ";color:var(--dim)}
+.ao{display:grid;grid-template-columns:64px 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+.ao:hover b{text-decoration:underline}
+.ao img,.ao span.ph{width:64px;height:64px;object-fit:cover;border-radius:6px;background:#0000000c;display:block}
+.ao b{display:block;font-size:13.5px;font-weight:600}
+.ao small{color:var(--dim);font-size:12px}
+.bridge{padding:10px 0;border-top:1px solid var(--line);font-size:13px}
+.bridge small{display:block;color:var(--dim)}
+.muted{color:var(--dim);font-size:12.5px}
+a.out{color:var(--dim);font-size:12.5px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="아이디어 군집 시각화"></canvas>
+<div id="brand"><b class="mono">Deepfield</b><p class="mono">fragments → clusters → depth</p></div>
+<div id="controls">
+  <label class="mono" title="두 묶음 사이 모든 조각 쌍의 평균 유사도가 이 값 이상이면 하나로 묶습니다. 유사도 = 위키 문서가 함께 가리키는 개념(70%) + 본문 단어(30%)">묶는 기준 <small>느슨</small><input id="thresh" type="range" min="0.05" max="0.6" step="0.01" aria-label="묶는 기준"><small>엄격</small><b id="thv"></b></label>
+  <button id="mode" class="mono"></button>
+  <button id="seed" class="mono">예시</button>
+  <button id="reset" class="mono">초기화</button>
+</div>
+<div id="empty">떠오르는 단어나 문장을 아래에 던져보세요.<em>각 조각은 Wikipedia · Wikidata · Atlas Obscura에서 깊이를 끌어와 스스로 무리를 짓습니다</em></div>
+<div id="bar"><textarea id="in" placeholder="아이디어 조각 (Enter로 추가 · 여러 줄 붙여넣기 가능)" aria-label="아이디어 입력"></textarea><small class="mono">조각 클릭 = 줌인·분산 · 조각/내 키워드 드래그 → 버리기 · esc 복귀</small></div>
+<div id="tip"></div>
+<div id="credit">자료: Wikipedia (CC BY-SA) · Wikidata (CC0) · Atlas Obscura · 저장은 이 브라우저에만 · 입력한 단어는 위키백과·번역 서비스로 전송되니 민감한 내용은 넣지 마세요</div>
+<div id="trash" aria-hidden="true">버리기</div>
+<div id="toast" role="status"><span></span><button id="undo">되돌리기</button></div>
+<input id="kwin" aria-label="파편 키워드">
+<aside id="panel" aria-live="polite"></aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W, H, DPR;
+function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W*DPR; cv.height = H*DPR; cv.style.width = W+'px'; cv.style.height = H+'px'; }
+addEventListener('resize', resize); resize();
+
+// ---------- state ----------
+const KEY = 'deepfield.v2';
+// storage may be missing or throw (sandboxed embeds such as Google Sites): run without saving then
+let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+let ideas = store.ideas || [];
+let thresh = store.th3 ?? 0.18;
+let mode = store.mode || 'image';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({
+  ideas: ideas.map(i => Object.fromEntries(Object.entries(i).filter(([k]) => k[0] !== '_'))), th3: thresh, mode })); } catch (e) {} };
+const PER = 220;                       // particles owned by each idea
+const PALETTE = ['#141414'];  // monochrome, per the reference
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hash = s => { let h = 0; for (const c of s) h = (h*31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
+
+// ---------- enrichment: Wikipedia + Wikidata(Atlas Obscura ID P7772) ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function api(host, params){
+  const u = new URL(`https://${host}/w/api.php`);
+  for (const [k,v] of Object.entries({format:'json', origin:'*', formatversion:2, ...params})) u.searchParams.set(k, v);
+  for (let tries = 0; ; tries++) {
+    const r = await fetch(u);
+    if (r.status === 429 && tries < 3) { await sleep(1000 * (+r.headers.get("retry-after") || 5 * (tries + 1))); continue; } // Wikimedia rate limit
+    if (!r.ok) throw new Error(r.status); return r.json();
+  }
+}
+const wikiPage = (lang, params) => api(`${lang}.wikipedia.org`, {action:'query', prop:'extracts|pageimages|langlinks|info',
+  exintro:1, explaintext:1, exchars:1400, pithumbsize:320, inprop:'url', lllang: lang === 'ko' ? 'en' : 'ko', ...params})
+  .then(j => j.query?.pages?.find(p => !p.missing));
+
+async function enrich(idea){
+  const lang = /[가-힣]/.test(idea.text) ? 'ko' : 'en';
+  const p = await wikiPage(lang, {generator:'search', gsrsearch: idea.text, gsrlimit:1});
+  if (!p) { idea.status = 'none'; idea.ao = await aoSearch([idea.text]); return; }
+  const w = {lang, title:p.title, url:p.fullurl, extract:p.extract, thumb:p.thumbnail?.source};
+  const ll = p.langlinks?.[0]?.title;
+  w.enTitle = lang === 'en' ? p.title : ll;
+  if (lang === 'ko' && ll) {                       // English side gives cross-language clustering + more AO hits
+    const e = await wikiPage('en', {titles: ll}).catch(() => null);
+    if (e) { w.enExtract = e.extract; w.thumb ||= e.thumbnail?.source; }
+  }
+  // outgoing article links = which concepts the article leans on; shared links are a strong relatedness signal
+  const linkWiki = w.enTitle ? "en" : lang;
+  w.links = await api(`${linkWiki}.wikipedia.org`, {action:"query", prop:"links", titles: w.enTitle || p.title, plnamespace:0, pllimit:"max"})
+    // shortcut: only the first 500 links (API returns them alphabetically); follow "continue" if long articles cluster poorly
+    .then(j => (j.query.pages[0].links || []).map(l => l.title).filter(t => !/\(identifier\)|^ISBN|^Doi|^Wayback/.test(t))).catch(() => []);
+  const [more, ao] = await Promise.all([
+    api(`${lang}.wikipedia.org`, {action:'query', list:'search', srsearch:'morelike:' + p.title, srlimit:8, srprop:''})
+      .then(j => j.query.search.map(s => s.title)).catch(() => []),
+    aoSearch([w.enTitle, lang === 'en' ? idea.text : null, w.enTitle?.split(/[\s(]/)[0]]),
+  ]);
+  Object.assign(idea, {w, more, ao, status:'ok'});
+  if (lang === 'en') koreanize(idea);
+  fetchTensions(idea);
+}
+
+async function aoSearch(terms){
+  for (const t of [...new Set(terms.filter(Boolean))]) {
+    const j = await api('www.wikidata.org', {action:'query', list:'search', srsearch: t + ' haswbstatement:P7772', srlimit:6}).catch(() => null);
+    const ids = j?.query?.search?.map(s => s.title) || [];
+    if (!ids.length) continue;
+    const e = await api('www.wikidata.org', {action:'wbgetentities', ids: ids.join('|'), props:'labels|descriptions|claims', languages:'ko|en'});
+    return Object.values(e.entities).map(x => {
+      const slug = x.claims?.P7772?.[0]?.mainsnak?.datavalue?.value, img = x.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+      return slug && { label: x.labels?.ko?.value || x.labels?.en?.value, desc: x.descriptions?.ko?.value || x.descriptions?.en?.value || '',
+        url: 'https://www.atlasobscura.com/places/' + slug,
+        img: img && 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(img) + '?width=160' };
+    }).filter(Boolean);
+  }
+  return [];
+}
+
+const queue = []; let busy = false;
+function enqueue(idea){ queue.push(idea); pump(); }
+async function pump(){
+  if (busy) return; busy = true;
+  while (queue.length) {
+    const idea = queue.shift();
+    if (!ideas.includes(idea)) continue;
+    try { await enrich(idea); } catch (e) { console.warn(e); idea.status = 'none'; }
+    save(); recluster(); burst(idea); await sleep(300);   // stay polite to the Wikimedia APIs
+  }
+  busy = false;
+}
+
+// ---------- text → vectors → clusters ----------
+const STOP = new Set(('the of and a an in to is was for on by with as at from that this which are be or it its were has have had also his her their they '+
+  'been not but one two first other more such can may into during over after who where when than most many used known called '+
+  '있는 있다 한다 및 등 그 수 것 이 그리고 또는 하는 되는 있으며 위한 대한 통해 가장 다른 여러 같은 이후 때문').split(' '));
+const JOSA = /(에서는|에서|으로|에게|이다|이며|하는|되는|하여|은|는|이|가|을|를|의|에|로|와|과|도|만|들|한|된)$/;
+function tokens(s){
+  const out = [];
+  for (let w of (s || '').toLowerCase().match(/[a-z]{3,}|[가-힣]{2,}/g) || []) {
+    if (/[가-힣]/.test(w)) {
+      if (w.length > 2) w = w.replace(JOSA, '');
+      if (STOP.has(w) || w.length < 2) continue;
+      out.push(w); for (let i = 0; i < w.length - 1; i++) out.push('§' + w.substr(i, 2)); // char bigrams survive Korean inflection
+    } else if (!STOP.has(w)) out.push(w.replace(/(ies|es|s)$/, m => m === 'ies' ? 'y' : '').replace(/(ing|ed)$/, ''));
+  }
+  return out;
+}
+const docOf = i => [i.text, i.text, i.text, ...(i.notes || []), ...(i.notes || []), i.w?.title, i.w?.title, i.w?.enTitle, i.w?.enTitle,
+  (i.w?.extract || '').slice(0, 700), (i.w?.enExtract || '').slice(0, 700)].join(' ');
+
+// citation/boilerplate links say nothing about the topic
+const JUNK = /(identifier)|^ISBN|^Doi|^Wayback|^(ProQuest|JSTOR|PubMed|PubMed Central|Bibcode|S2CID|OCLC|Hdl|Wikidata|Geographic coordinate system|Encyclopædia Britannica.*|Global Biodiversity Information Facility|Integrated Taxonomic Information System|iNaturalist|National Center for Biotechnology Information|Encyclopedia of Life|Animal Diversity Web|Catalogue of Life|Open Tree of Life|Wikispecies|Wikimedia Commons|Interim Register of Marine and Nonmarine Genera|Plazi|BioLib|Synonym \(taxonomy\)|Binomial nomenclature|Taxonomy \(biology\))$/i;
+const linksOf = i => (i.w?.links || []).filter(t => !JUNK.test(t));
+function tfidf(docs, minDf = 1){
+  const tf = docs.map(d => { const m = new Map(); for (const t of d) m.set(t, (m.get(t) || 0) + 1); return m; });
+  const df = new Map(); for (const m of tf) for (const t of m.keys()) df.set(t, (df.get(t) || 0) + 1);
+  const N = docs.length;
+  return tf.map(m => {
+    let n = 0; const v = new Map();
+    for (const [t, c] of m) { if ((N > 2 && df.get(t) === N) || df.get(t) < minDf) continue; const x = (1 + Math.log(c)) * Math.log(1 + N / df.get(t)); v.set(t, x); n += x * x; }
+    n = Math.sqrt(n) || 1; for (const [t, x] of v) v.set(t, x / n); return v;
+  });
+}
+// share of each article's links that the other also has; independent of how many ideas exist (filtering to shared-only links made any 2 ideas look identical)
+// calibrated on 13 sample articles: related pairs ~0.025-0.064 raw, unrelated <0.02; one stray shared link (e.g. 'Breast cancer') shouldn't count, hence n/3
+const LINK_SCALE = 10;
+const linkSim = (A, B) => { let n = 0; for (const t of A) if (B.has(t)) n++; return Math.min(1, LINK_SCALE * n * Math.min(1, n / 3) / (Math.sqrt(A.size * B.size) || 1)); };
+const cos = (a, b) => { let s = 0; if (a.size > b.size) [a, b] = [b, a]; for (const [t, x] of a) { const y = b.get(t); if (y) s += x * y; } return s; };
+
+function agglo(S, t){            // average-linkage agglomerative clustering, stop when best link < t
+  let C = S.map((_, i) => [i]);
+  for (;;) {
+    let best = t, bi = -1, bj = -1;
+    for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) {
+      let s = 0; for (const a of C[i]) for (const b of C[j]) s += S[a][b];
+      s /= C[i].length * C[j].length;
+      if (s > best) { best = s; bi = i; bj = j; }
+    }
+    if (bi < 0) return C;
+    C[bi] = C[bi].concat(C[bj]); C.splice(bj, 1);
+  }
+}
+console.assert(agglo([[1,.9,0],[.9,1,0],[0,0,1]], .5).length === 2, 'agglo self-check');
+console.assert(tokens('비둘기는 도시에서').includes('비둘기'), 'josa self-check');
+
+// ---------- tensions: problem / controversy / impact sections, where product opportunities hide ----------
+const T_STRONG = /criticis|controvers|problem|issue|concern|risk|hazard|danger|threat|impact|effect|consequence|limitation|challenge|disadvantage|drawback|illness|disease|illegal|inequit|inequal|discriminat|conflict|dispute|abuse|accident|disaster|pollution|ethic|opposition|비판|논란|문제|영향|위험|한계|피해|부작용|논쟁|우려|쟁점|사고|갈등|질병|오염|불평등/i;
+const T_WEAK = /decline|conservation|pest|feral|health|environment|legal|debate|demand|destruction|보전|건강|규제/i;
+console.assert(T_STRONG.test('Public health impact') && !T_STRONG.test('Safety car') && !T_STRONG.test('History'), 'tension regex self-check');
+const stripHtml = h => new DOMParser().parseFromString(h, 'text/html').body.textContent.trim();
+async function sectionTensions(lang, title){
+  const j = await api(`${lang}.wikipedia.org`, {action:'parse', page: title, prop:'sections', redirects:1}).catch(() => null);
+  const secs = (j?.parse?.sections || []).filter(x => /^\d+$/.test(x.index)).map(x => ({...x, name: stripHtml(x.line)}))
+    .filter(x => (T_STRONG.test(x.name) || T_WEAK.test(x.name)) && !x.name.toLowerCase().includes(title.toLowerCase()))   // "Underwater light pollution" is a subtype, not a tension
+    .sort((a, b) => T_STRONG.test(b.name) - T_STRONG.test(a.name)).slice(0, 3);   // stable sort keeps article order within a tier
+  const base = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent((j?.parse?.title || title).replace(/ /g, '_'))}`, out = [];
+  for (const x of secs) {
+    const h = await api(`${lang}.wikipedia.org`, {action:'parse', page: title, prop:'text', section: x.index, redirects:1, disableeditsection:1, disablelimitreport:1}).catch(() => null);
+    if (!h) continue;
+    const doc = new DOMParser().parseFromString(h.parse.text, 'text/html');
+    doc.querySelectorAll('sup, table, style, figure, .hatnote, .thumb, .mw-empty-elt').forEach(e => e.remove());
+    doc.querySelectorAll('.reflist, .references, .mw-references-wrap').forEach(e => e.remove());
+    const clean = el => el.textContent.replace(/\s+/g, ' ').trim(), prose = t => t.length > 60 && !/^\^|Retrieved |doi:|ISBN/.test(t);
+    const para = [...doc.querySelectorAll('p')].map(clean).find(prose) || [...doc.querySelectorAll('li')].map(clean).find(prose);   // prose first, lists only as fallback
+    if (!para) continue;
+    out.push({lang, sec: x.name, url: base + '#' + x.anchor,
+      text: (para.match(/[^.!?。]+[.!?。]+/g) || [para]).slice(0, 2).join(' ').trim().slice(0, 300)});
+    await sleep(200);
+  }
+  return out;
+}
+let tq = Promise.resolve();
+function fetchTensions(m){         // sequential queue: polite to Wikimedia, one idea at a time
+  const w = m.w; if (!w || w.tensions || m._ts) return; m._ts = true;
+  tq = tq.then(async () => {
+    const koTitle = w.lang === 'ko' ? w.title : w.ko?.title, enTitle = w.enTitle || (w.lang === 'en' ? w.title : null);
+    let t = koTitle ? await sectionTensions('ko', koTitle) : [];
+    if (t.length < 3 && enTitle) t = t.concat(await sectionTensions('en', enTitle)).slice(0, 3);   // English articles usually go deeper
+    for (const x of t) if (x.lang === 'en') { x.trSec = await translateLong(x.sec).catch(() => null); x.tr = await translateLong(x.text).catch(() => null); }
+    w.tensions = t; save(); if (focusId === m.id) layoutKeywords(); refreshPanel();
+  }).catch(e => console.warn('tensions', e));
+}
+const tsec = x => x.trSec || x.sec, ttext = x => x.tr || x.text;
+
+// concepts both articles link to, most specific (rarest) first
+const sharedTerms = (a, b, n = 4) => { const B = new Set(linksOf(b)); return linksOf(a).filter(t => B.has(t)).sort((x, y) => linkDf.get(x) - linkDf.get(y)).slice(0, n); };
+
+let clusters = [], S = [], bridges = [];
+function recluster(){
+  $('#empty').style.display = ideas.length ? 'none' : '';
+  linkDf = new Map(); for (const i of ideas) for (const t of new Set(linksOf(i))) linkDf.set(t, (linkDf.get(t) || 0) + 1);
+  const tv = tfidf(ideas.map(i => tokens(docOf(i))));
+  ideas.forEach((d, i) => { d._v = tv[i]; d._l = new Set(linksOf(d)); });
+  // shared article links carry the meaning; text (incl. your own notes) fills in when links are missing
+  S = ideas.map((a, i) => ideas.map((b, j) => i === j ? 1 : a.w?.links && b.w?.links ? .7 * linkSim(a._l, b._l) + .3 * cos(a._v, b._v) : cos(a._v, b._v)));
+  clusters = agglo(S, thresh).map(g => {
+    const members = g.map(i => ideas[i]);
+    const score = i => g.reduce((s, j) => s + S[i][j], 0) + (ideas[i].w?.thumb ? 0.25 : 0);
+    const rep = ideas[g.reduce((a, b) => score(b) > score(a) ? b : a)];
+    // keywords: centroid terms that show up in at least two members
+    const cen = new Map(), cnt = new Map();
+    for (const m of members) for (const [t, x] of m._v) if (t[0] !== '§') { cen.set(t, (cen.get(t) || 0) + x); cnt.set(t, (cnt.get(t) || 0) + 1); }
+    const lc = new Map(); for (const m of members) for (const t of new Set(linksOf(m))) lc.set(t, (lc.get(t) || 0) + 1);
+    // ties: prefer concepts the members' own text actually talks about ('Bird' over 'Animal'), then the rarest
+    const tScore = t => tokens(t).reduce((n, w) => n + (cen.get(w) || 0), 0);
+    const sharedL = [...lc].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || tScore(b[0]) - tScore(a[0]) || linkDf.get(a[0]) - linkDf.get(b[0])).map(x => x[0]);
+    const kw = members.length < 2 ? [] : (sharedL.length ? sharedL : [...cen].filter(([t]) => cnt.get(t) >= 2).sort((a, b) => b[1] - a[1]).map(x => x[0])).slice(0, 2).map(t => t.length > 18 ? t.slice(0, 17) + '…' : t);
+    const known = members.filter(m => m.cx != null);
+    const x = known.length ? known.reduce((s, m) => s + m.cx, 0) / known.length : (Math.random() - .5) * 300;
+    const y = known.length ? known.reduce((s, m) => s + m.cy, 0) / known.length : (Math.random() - .5) * 300;
+    const korean = members.some(m => m.w?.lang === 'ko');
+    // a big keyword only when the group really hangs together; a loose threshold can pair unrelated ideas through a stray shared link
+    let pairs = 0, sum = 0; for (const i of g) for (const j of g) if (i < j) { sum += S[i][j]; pairs++; }
+    const loose = members.length > 1 && sum / pairs < .12;
+    return { g, members, rep, kw, korean, loose, big: members.length > 1 && !loose ? kw[0] : null, label: loose ? '느슨한 묶음 · ' + members.length + '개' : kw.length ? kw.join(' · ') : (rep.w?.title || rep.text),
+      color: PALETTE[hash(rep.id) % PALETTE.length], x, y, R: 62 * Math.sqrt(members.length) + 18 };
+  });
+  bridges = [];
+  for (let a = 0; a < clusters.length; a++) for (let b = a + 1; b < clusters.length; b++) {
+    let best = 0, pi, pj;
+    for (const i of clusters[a].g) for (const j of clusters[b].g) if (S[i][j] > best) { best = S[i][j]; pi = i; pj = j; }
+    if (best > thresh * 0.35) bridges.push({ a: clusters[a], b: clusters[b], s: best, i: ideas[pi], j: ideas[pj] });
+  }
+  clusters.forEach(applyShape);
+  if (focusId) layoutKeywords();
+  if (openId) renderPanel();
+}
+
+// ---------- shapes: the cluster's dots draw its representative image (or keyword) ----------
+const DISC = Array.from({length: 4000}, (_, i) => { const r = Math.sqrt((i + .5) / 4000), a = i * 2.39996; return [Math.cos(a) * r, Math.sin(a) * r, .55]; });
+const shapeCache = new Map();
+const getShape = key => { if (!shapeCache.has(key)) shapeCache.set(key, buildShape(key).catch(() => null)); return shapeCache.get(key); };
+const loadImg = src => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = src; });
+
+async function buildShape(key){
+  const N = 96, oc = document.createElement('canvas'); oc.width = oc.height = N;
+  const g = oc.getContext('2d', {willReadFrequently: true}), isImg = key[0] === 'i';
+  if (isImg) {
+    const im = await loadImg(key.slice(2)), s = Math.max(N / im.width, N / im.height);
+    g.drawImage(im, (N - im.width * s) / 2, (N - im.height * s) / 2, im.width * s, im.height * s);
+  } else {
+    const t = key.slice(2), font = fs => `900 ${fs}px Pretendard,"Malgun Gothic",sans-serif`;
+    g.font = font(100); const fs = Math.min(N * .62, 100 * N * .9 / g.measureText(t).width);
+    g.font = font(fs); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, N / 2, N / 2 + fs * .06);
+  }
+  const d = g.getImageData(0, 0, N, N).data, lum = new Float32Array(N * N), w = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) lum[i] = isImg ? (d[i*4] * .299 + d[i*4+1] * .587 + d[i*4+2] * .114) / 255 : d[i*4+3] / 255;
+  let bg = 0;
+  if (isImg) { let n = 0; for (let i = 0; i < N; i++) for (const k of [i, (N-1)*N + i, i*N, i*N + N-1]) { bg += lum[k]; n++; } bg /= n; }
+  let mx = 0, sum = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = y * N + x, r = Math.hypot(x - N/2 + .5, y - N/2 + .5) / (N/2);
+    const mask = r > 1 ? 0 : r > .82 ? (1 - r) / .18 : 1;
+    w[i] = Math.pow(Math.abs(lum[i] - bg), 1.4) * mask; mx = Math.max(mx, w[i]);
+  }
+  if (mx < .04) throw new Error('flat image');
+  const cum = new Float32Array(N * N); for (let i = 0; i < N * N; i++) cum[i] = sum += w[i];
+  return Array.from({length: 4000}, () => {
+    const u = Math.random() * sum; let lo = 0, hi = N * N - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; cum[m] < u ? lo = m + 1 : hi = m; }
+    return [((lo % N) + Math.random()) / N * 2 - 1, (((lo / N) | 0) + Math.random()) / N * 2 - 1, .3 + .7 * w[lo] / mx];
+  });
+}
+
+async function applyShape(c){
+  const img = c.rep.w?.thumb, word = c.kw[0] || c.rep.w?.title || c.rep.text;
+  assignTargets(c, null);
+  let base = mode === 'image' && img ? await getShape('i:' + img) : null;
+  base ||= await getShape('t:' + word.slice(0, 6));
+  if (clusters.includes(c)) assignTargets(c, base);
+}
+function assignTargets(c, base){
+  base ||= DISC; let j = 0; c.ps = [];
+  for (const m of c.members) { m._c = c; for (const p of m._p || []) { const b = base[j++ % base.length]; p.tx = b[0]; p.ty = b[1]; p.a = b[2]; c.ps.push(p); } }
+  // plexus: link each dot to its two nearest neighbours in shape space (grid lookup keeps it O(n))
+  const h = Math.max(.05, 1.6 * Math.sqrt(Math.PI / c.ps.length)), grid = new Map(), cell = (x, y) => x + ',' + y;
+  for (const p of c.ps) { const k = cell(Math.floor(p.tx / h), Math.floor(p.ty / h)); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
+  for (const p of c.ps) {
+    const gx = Math.floor(p.tx / h), gy = Math.floor(p.ty / h); let b1 = null, b2 = null, d1 = h * h, d2 = h * h;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const q of grid.get(cell(gx + dx, gy + dy)) || []) {
+      if (q === p) continue; const d = (q.tx - p.tx) ** 2 + (q.ty - p.ty) ** 2;
+      if (d < d1) { b2 = b1; d2 = d1; b1 = q; d1 = d; } else if (d < d2) { b2 = q; d2 = d; }
+    }
+    p.n1 = b1; p.n2 = b2;
+  }
+}
+
+// ---------- particles ----------
+let cam = {x: 0, y: 0, z: 1}, tcam = {...cam}, time = 0;
+const toWorld = (sx, sy) => [(sx - W/2) / cam.z + cam.x, (sy - H/2) / cam.z + cam.y];
+function spawn(idea, x, y){
+  idea._p = Array.from({length: PER}, () => ({ x: x + (Math.random() - .5) * 20, y: y + (Math.random() - .5) * 20,
+    vx: (Math.random() - .5) * 6, vy: -Math.random() * 10, tx: 0, ty: 0, a: .5, z: 0, s: Math.random(), m: idea }));
+}
+function burst(idea){ for (const p of idea._p || []) { const a = Math.random() * 6.283, v = 4 + Math.random() * 8; p.vx += Math.cos(a) * v; p.vy += Math.sin(a) * v; } }
+
+let mouse = {x: -1e4, y: -1e4, wx: -1e4, wy: -1e4}, hoverC = null, hoverI = null, openId = null;
+let focusId = null, hoverK = null, kwHits = [], linkDf = new Map();
+
+// keywords written on scattered fragments: your own notes first, then concepts shared with other ideas, related articles, other links
+function keywordsOf(m){
+  const seen = new Set([m.text, m.w?.title, m.w?.enTitle]), out = [];
+  (m.notes || []).forEach((t, i) => { out.push({t, kind: 'user', i}); seen.add(t); });
+  (m.w?.tensions || []).forEach((x, i) => { const t = tsec(x); out.push({t: t.length > 22 ? t.slice(0, 21) + '…' : t, kind: 'tension', i}); });
+  const add = (t, kind) => { if (t && !seen.has(t)) { seen.add(t); out.push({t, kind}); } };
+  // shared with another idea = a bridge worth seeing; rarest first so "Scotland"-style generic links sink
+  linksOf(m).filter(t => linkDf.get(t) >= 2).sort((a, b) => linkDf.get(a) - linkDf.get(b)).slice(0, 3).forEach(t => add(t, 'shared'));
+  (m.more || []).slice(0, 3).forEach(t => add(t, 'more'));
+  out.push({t: '+ 키워드', kind: 'plus'});
+  return out;
+}
+const koCache = new Map();
+function ko(t){                  // English article title -> Korean title, fetched once; falls back to English
+  if (!koCache.has(t)) {
+    koCache.set(t, null);
+    api('en.wikipedia.org', {action:'query', titles:t, prop:'langlinks', lllang:'ko'})
+      .then(j => { const k = j.query.pages[0]?.langlinks?.[0]?.title; koCache.set(t, k || ''); if (k) refreshPanel(); }).catch(() => koCache.set(t, ''));
+  }
+  return koCache.get(t) || t;   // null = pending, '' = no Korean article
+}
+let rpT; const refreshPanel = () => { clearTimeout(rpT); rpT = setTimeout(() => openId && renderPanel(), 250); };
+
+// translation: Chrome's on-device Translator first (free, private); MyMemory free API as fallback for long text
+let trP = null, trDead = false;   // trDead: translator never answered, skip it for this session
+const timeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]); // some embedded browsers expose Translator but never answer
+function getTranslator(){
+  if (!('Translator' in self) || trDead) return null;
+  if (!trP) { trP = timeout(Translator.create({sourceLanguage: 'en', targetLanguage: 'ko'}), 8000).catch(e => { trP = null; if (e.message === 'timeout') trDead = true; throw e; }); trP.catch(() => {}); }
+  return trP;
+}
+async function translateLong(text){
+  const tp = getTranslator();
+  if (tp) try { return await timeout((await tp).translate(text), 15000); } catch (e) { console.warn('Translator', e); }
+  // shortcut: MyMemory anonymous quota is ~5000 chars/day; add an API key or another service if users hit it
+  const chunks = (text.match(/[^.!?]+[.!?]+s*|[^.!?]+$/g) || [text])
+    .reduce((a, x) => { if (a.length && (a[a.length - 1] + x).length < 450) a[a.length - 1] += x; else a.push(x.slice(0, 480)); return a; }, []);
+  const out = [];
+  for (const c of chunks) {
+    const j = await (await fetch('https://api.mymemory.translated.net/get?langpair=en|ko&q=' + encodeURIComponent(c))).json();
+    if (+j.responseStatus !== 200) throw new Error(j.responseDetails); out.push(j.responseData.translatedText);
+  }
+  return out.join(' ');
+}
+const trCache = new Map();
+function trShort(t){              // short labels: on-device translator only, so labels never burn the web quota
+  const tp = getTranslator(); if (!tp) return t;
+  if (!trCache.has(t)) { trCache.set(t, null); tp.then(x => x.translate(t)).then(x => { trCache.set(t, x); refreshPanel(); }).catch(() => {}); }
+  return trCache.get(t) || t;
+}
+const hasKo = t => /[가-힣]/.test(t);
+function kr(t){                   // any English title/label -> Korean: Wikipedia's own Korean title first, then translation
+  if (!t || hasKo(t)) return t;
+  const k = ko(t); return k !== t ? k : koCache.get(t) === '' ? trShort(t) : t;
+}
+async function koreanize(m){      // English article -> its Korean Wikipedia article, else a translated summary
+  const w = m.w; if (!w || w.lang !== 'en' || w.ko || w.tr || m._kz) return; m._kz = true;
+  const kt = await api('en.wikipedia.org', {action:'query', titles: w.title, prop:'langlinks', lllang:'ko'})
+    .then(j => j.query.pages[0]?.langlinks?.[0]?.title).catch(() => null);
+  const p = kt && await wikiPage('ko', {titles: kt}).catch(() => null);
+  if (p) w.ko = {title: p.title, url: p.fullurl, extract: p.extract};
+  else w.tr = await translateLong((w.extract || '').slice(0, 900)).catch(e => (console.warn(e), null));
+  save(); refreshPanel();
+}
+const view = w => ({title: w.ko?.title || w.title, url: w.ko?.url || w.url, extract: w.ko?.extract || w.tr || w.extract});
+function layoutKeywords(){
+  for (const i of ideas) for (const p of i._p || []) p.kw = null;
+  const F = focusId && ideas.find(i => i.id === focusId); if (!F?._p) return;
+  const kws = keywordsOf(F), n = kws.length;
+  kws.forEach((kw, i) => {
+    const a = i / n * 6.283 - 1.571, r = 62 + (i % 2) * 18;   // one tidy ring, alternating radius so labels don't collide
+    kw.dx = Math.cos(a) * r * 1.3; kw.dy = Math.sin(a) * r;
+    F._p[(i * 37) % F._p.length].kw = kw;
+  });
+}
+function focusIdea(m){
+  focusId = openId = m.id; layoutKeywords();
+  const [ax, ay] = anchor(m._c, m); tcam.z = 2.2; tcam.x = ax + 210 / 2.2; tcam.y = ay; renderPanel();
+}
+function unfocus(){ if (focusId) { focusId = null; layoutKeywords(); tcam.z = 1; } closePanel(); }
+const anchor = (c, m) => { const k = c.members.length, i = c.members.indexOf(m), a = i / k * 6.283 - 1.571, r = k === 1 ? 0 : c.R * .55;
+  return [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r]; };
+
+function frame(t){
+  time = t / 1000;
+  for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .08;
+  // cluster layout: soft repulsion + gentle gravity
+  for (const a of clusters) {
+    a.vx = (a.vx || 0) - a.x * .0006; a.vy = (a.vy || 0) - a.y * .0006;
+    for (const b of clusters) if (a !== b) {
+      const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1, min = a.R + b.R + 110;
+      if (d < min) { const f = (min - d) / d * .035; a.vx += dx * f; a.vy += dy * f; }
+    }
+  }
+  for (const c of clusters) { c.vx *= .82; c.vy *= .82; c.x += c.vx; c.y += c.vy; for (const m of c.members) { m.cx = c.x; m.cy = c.y; } }
+
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(239,239,238,.72)'; ctx.fillRect(0, 0, W, H);     // motion trails
+  ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W/2 - cam.x * cam.z), DPR * (H/2 - cam.y * cam.z));
+
+  // bridges between clusters: thin straight graph edges
+  ctx.lineWidth = .8 / cam.z;
+  for (const br of bridges) {
+    const lit = hoverC === br.a || hoverC === br.b;
+    ctx.strokeStyle = `rgba(20,20,20,${Math.min(.45, br.s * (lit ? 2.5 : .9))})`;
+    ctx.beginPath(); ctx.moveTo(br.a.x, br.a.y); ctx.lineTo(br.b.x, br.b.y); ctx.stroke();
+  }
+
+  const rr = 70 / cam.z, F = focusId && ideas.find(i => i.id === focusId);
+  for (const c of clusters) {
+    const focus = hoverC === c || (openId && c.members.some(x => x.id === openId));
+    const dim = (hoverC || openId) && !focus;
+    // explode: the focused idea's cluster scatters outward around that idea's core
+    const exploding = F && F._c === c;
+    if (exploding) [c.fx, c.fy] = anchor(c, F);
+    c.ex = (c.ex || 0) + ((exploding ? 1 : 0) - (c.ex || 0)) * .06;
+    const ex = c.ex > .002 ? c.ex : 0;
+    // idle: the cloud turns and breathes like a 3D blob; focused: it flattens so the shape reads clearly
+    c.rot = (c.rot || 0) + ((focus ? 0 : Math.sin(time * .35 + c.R) * .75) - (c.rot || 0)) * .04;
+    const cs = Math.cos(c.rot), sn = Math.sin(c.rot);
+    for (const p of c.ps || []) {
+      const z = Math.sqrt(Math.max(0, 1 - p.tx * p.tx - p.ty * p.ty));
+      const wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(p.ty, p.tx) * 3 + time * .9 + c.R);
+      p.z = -p.tx * sn + z * cs;
+      const amp = focus ? .2 : p.m.status === 'loading' ? 9 : 1.4, n = time * .8 + p.s * 40;
+      let tx = c.x + (p.tx * cs + z * sn) * wob * c.R + Math.sin(n + p.ty * 4) * amp;
+      let ty = c.y + p.ty * wob * c.R + Math.cos(n * 1.1 + p.tx * 4) * amp;
+      if (ex) {
+        const sp = 1 + ex * (1.1 + 1.8 * p.s), a = ex * (p.s - .5) * .8, dx = tx - c.fx, dy = ty - c.fy;
+        tx = c.fx + (dx * Math.cos(a) - dy * Math.sin(a)) * sp; ty = c.fy + (dx * Math.sin(a) + dy * Math.cos(a)) * sp;
+        if (p.kw) { // keyword fragments fly to their slot in the ring
+          tx += (c.fx + p.kw.dx + Math.sin(n) * 1.5 - tx) * ex; ty += (c.fy + p.kw.dy + Math.cos(n) * 1.5 - ty) * ex;
+        }
+      }
+      if (grab && (grab.kw ? p.kw === grab.kw : p.m === grab.idea)) { tx = mouse.wx + (grab.kw ? 0 : p.tx * 22); ty = mouse.wy + (grab.kw ? 0 : p.ty * 22); }
+      const k = .006 + .014 * p.s;
+      p.vx += (tx - p.x) * k; p.vy += (ty - p.y) * k;
+      const dx = p.x - mouse.wx, dy = p.y - mouse.wy, d2 = dx * dx + dy * dy;
+      if (d2 < rr * rr && !grab) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 14 / cam.z ? -.55 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet with a small hollow core
+      p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
+    }
+    // plexus lines, bucketed by how strongly both ends sit on the shape
+    const maxL = c.R * .45 * (1 + 2 * ex), fade = dim ? .3 : 1;
+    for (const [lo, hi, a, lw] of [[0, .45, .1, .5], [.45, .75, .26, .8], [.75, 2, .7, 1.4]]) {
+      ctx.beginPath();
+      for (const p of c.ps || []) for (const q of [p.n1, p.n2]) {
+        if (!q) continue; const w = Math.min(p.a, q.a);
+        if (w < lo || w >= hi || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > maxL) continue;
+        ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+      }
+      ctx.strokeStyle = `rgba(20,20,20,${a * fade * (1 - ex * .92)})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
+    }
+    ctx.fillStyle = '#141414';
+    for (const p of c.ps || []) {
+      const depth = .55 + .45 * (p.z + 1) / 2, r = (.5 + 1.5 * p.a * p.a) * depth / cam.z;   // constant on-screen size at any zoom
+      ctx.globalAlpha = (.25 + .75 * p.a) * depth * fade * (p.kw ? 1 : 1 - ex * .75);
+      ctx.fillRect(p.x - r, p.y - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // idea cores + labels (screen space for crisp text)
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#efefee'; ctx.lineJoin = 'round';
+  const halo = (t, x, y) => { ctx.save(); ctx.strokeStyle = '#efefee'; ctx.lineWidth = 4; ctx.strokeText(t, x, y); ctx.restore(); ctx.fillText(t, x, y); }; // keeps text legible over dots
+  const S2 = (x, y) => [(x - cam.x) * cam.z + W/2, (y - cam.y) * cam.z + H/2];
+  for (const c of clusters) {
+    const [cx, cy] = S2(c.x, c.y + c.R + 16);
+    ctx.font = '600 11.5px Pretendard,"Malgun Gothic",sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = c.color;
+    ctx.globalAlpha = (hoverC || openId) && hoverC !== c ? .45 : .95;
+    if (c.big) {   // merged: one big keyword names the group
+      ctx.font = '800 26px Pretendard,"Malgun Gothic",sans-serif'; halo(kr(c.big), cx, cy + 16);
+      ctx.font = '500 11px Pretendard,"Malgun Gothic",sans-serif'; ctx.fillStyle = '#6d6d69';
+      halo(c.members.length + '개 조각' + (c.kw[1] ? ' · ' + kr(c.kw[1]) : ''), cx, cy + 34);
+    } else halo(kr(c.label), cx, cy + 4);
+    const showNames = c.members.length > 1 || hoverC === c || cam.z > 1.4;
+    for (const m of c.members) {
+      let [ax, ay] = grab && !grab.kw && grab.idea === m ? [mouse.x, mouse.y] : S2(...anchor(c, m)), hot = hoverI === m;
+      if (hot && !grab) { ax += (mouse.x - ax) * .35; ay += (mouse.y - ay) * .35; }   // the core leans toward the cursor
+      const pulse = m.status === 'loading' ? 2 + Math.sin(time * 6) * 1.5 : 0;
+      ctx.globalAlpha = 1; ctx.fillStyle = '#141414';
+      ctx.beginPath(); ctx.arc(ax, ay, (hot ? 4.5 : 2.6) + pulse, 0, 6.283); ctx.fill();
+      if (hot) { ctx.strokeStyle = c.color; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(ax, ay, 10, 0, 6.283); ctx.stroke(); }
+      if (showNames || hot) {
+        ctx.font = (hot ? '600 ' : '500 ') + '12.5px Pretendard,"Malgun Gothic",sans-serif'; ctx.textAlign = 'left';
+        ctx.globalAlpha = hot ? 1 : .8; ctx.fillStyle = '#141414'; halo(m.text, ax + 9, ay + 4);
+      }
+    }
+  }
+  // keyword fragments: graph spokes from the focused core out to labelled fragments
+  kwHits = [];
+  const fc = F && F._c;
+  if (fc && fc.ex > .05) {
+    const [ax, ay] = S2(fc.fx, fc.fy), e = fc.ex;
+    for (const p of F._p) {
+      if (!p.kw) continue;
+      const [x, y] = S2(p.x, p.y), kw = p.kw, hot = hoverK === kw;
+      ctx.globalAlpha = e * (hot ? .7 : .3); ctx.strokeStyle = '#141414'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(x, y); ctx.stroke();
+      ctx.globalAlpha = e;
+      if (kw.kind === 'tension') {   // hollow diamond marks a tension
+        ctx.beginPath(); ctx.moveTo(x, y - 6); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.lineTo(x - 6, y); ctx.closePath(); ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
+      } else if (kw.kind === 'plus') {
+        ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(x, y, 7, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+      } else {
+        ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(x, y, kw.kind === 'user' ? 4.5 : 3, 0, 6.283); ctx.fill();
+        if (kw.kind === 'user') { ctx.beginPath(); ctx.arc(x, y, 8, 0, 6.283); ctx.stroke(); }
+      }
+      const txt = kw.kind === 'tension' ? '⚠ ' + kw.t : kw.kind === 'user' || kw.kind === 'plus' ? kw.t : (kw.kind === 'shared' ? '↔ ' : '') + kr(kw.t);
+      ctx.font = `${kw.kind === 'user' || kw.kind === 'tension' || hot ? 700 : kw.kind === 'more' ? 400 : 500} 12px Pretendard,"Malgun Gothic",sans-serif`;
+      ctx.textAlign = 'left'; ctx.fillStyle = kw.kind === 'plus' || kw.kind === 'more' ? '#6d6d69' : '#141414';
+      halo(txt, x + 11, y + 4);
+      kwHits.push({x: x - 10, y: y - 10, w: ctx.measureText(txt).width + 24, h: 26, kw});
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- interaction ----------
+let down = null, grab = null;
+const overTrash = () => { const r = $('#trash').getBoundingClientRect(); return Math.hypot(mouse.x - r.x - r.width / 2, mouse.y - r.y - r.height / 2) < 60; };
+cv.addEventListener('pointerdown', e => {
+  const F = ideas.find(i => i.id === focusId);
+  down = {x: e.clientX, y: e.clientY, cx: tcam.x, cy: tcam.y, moved: false,
+    item: hoverK?.kind === 'user' ? {idea: F, kw: hoverK} : !hoverK && hoverI ? {idea: hoverI} : null};
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY; [mouse.wx, mouse.wy] = toWorld(e.clientX, e.clientY);
+  if (down) {
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.hypot(dx, dy) > 4) down.moved = true;
+    if (down.moved && down.item) {        // dragging an idea or your keyword: show the trash target
+      grab = down.item; document.body.classList.add('dragging'); $('#trash').classList.toggle('hot', overTrash()); $('#tip').classList.remove('on');
+    } else if (down.moved) { tcam.x = cam.x = down.cx - dx / cam.z; tcam.y = cam.y = down.cy - dy / cam.z; cv.className = 'drag'; }
+    return;
+  }
+  hoverK = kwHits.find(h => e.clientX > h.x && e.clientX < h.x + h.w && e.clientY > h.y && e.clientY < h.y + h.h)?.kw || null;
+  hoverI = null; hoverC = null; let snap = 26 / cam.z;
+  if (hoverK) { cv.className = 'point'; $('#tip').classList.remove('on'); return; }
+  for (const c of clusters) {
+    for (const m of c.members) { const [ax, ay] = anchor(c, m), d = Math.hypot(ax - mouse.wx, ay - mouse.wy); if (d < snap) { snap = d; hoverI = m; } }
+    if (Math.hypot(c.x - mouse.wx, c.y - mouse.wy) < c.R) hoverC = c;
+  }
+  if (hoverI) hoverC = hoverI._c;
+  cv.className = hoverC ? 'point' : '';
+  const tip = $('#tip');
+  if (hoverI) {
+    const w = hoverI.w;
+    const v = w && view(w);
+    tip.innerHTML = `<b>${esc(hoverI.text)}</b>${w ? `<span class="muted">${esc(v.title)}</span><br>${esc((v.extract || '').slice(0, 150))}…`
+      : `<span class="muted">${hoverI.status === 'loading' ? '깊이를 끌어오는 중…' : '연결된 문서 없음'}</span>`}`;
+    tip.style.left = Math.min(e.clientX + 16, W - 300) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; tip.classList.add('on');
+  } else tip.classList.remove('on');
+});
+cv.addEventListener('pointerleave', () => { mouse.wx = mouse.wy = -1e4; hoverC = hoverI = null; $('#tip').classList.remove('on'); });
+cv.addEventListener('pointerup', () => {
+  getTranslator()?.catch(() => {});
+  if (down && !down.moved) {
+    $('#tip').classList.remove('on');
+    const F = ideas.find(i => i.id === focusId);
+    if (hoverK) hoverK.kind === 'tension' ? showTension(F, hoverK.i) : hoverK.kind === 'plus' || hoverK.kind === 'user' ? openKwInput(F, hoverK) : addIdea(kr(hoverK.t));
+    else if (hoverI) focusIdea(hoverI);
+    else if (hoverC) { if (focusId && hoverC !== F?._c) unfocus(); openId = hoverC.members[0].id; tcam.x = hoverC.x + 210 / tcam.z; tcam.y = hoverC.y; renderPanel(); }
+    else unfocus();
+  }
+  if (grab && overTrash()) grab.kw ? removeNote(grab.idea, grab.kw.i) : removeIdea(grab.idea.id);
+  grab = null; document.body.classList.remove('dragging'); $('#trash').classList.remove('hot');
+  down = null; cv.className = hoverC ? 'point' : '';
+});
+// deletes are undoable for a few seconds
+let undoFn = null, toastT;
+function toast(msg, undo){
+  undoFn = undo; $('#toast span').textContent = msg; $('#toast').classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => { $('#toast').classList.remove('on'); undoFn = null; }, 6000);
+}
+$('#undo').onclick = () => { undoFn?.(); undoFn = null; $('#toast').classList.remove('on'); };
+function removeIdea(id){
+  const at = ideas.findIndex(i => i.id === id); if (at < 0) return;
+  const [idea] = ideas.splice(at, 1), c = idea._c;
+  if (focusId === id) { focusId = null; tcam.z = 1; }
+  if (openId === id) openId = c?.members.find(m => m.id !== id)?.id || null;
+  save(); recluster(); if (!openId) closePanel();
+  toast(`'${idea.text}' 버림`, () => { ideas.splice(at, 0, idea); save(); recluster(); });
+}
+function removeNote(idea, i){
+  const [t] = idea.notes.splice(i, 1); save(); recluster();
+  toast(`키워드 '${t}' 버림`, () => { idea.notes.splice(i, 0, t); save(); recluster(); });
+}
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const [wx, wy] = toWorld(e.clientX, e.clientY), z = Math.min(4, Math.max(.25, cam.z * Math.exp(-e.deltaY * .0015)));
+  cam.z = tcam.z = z; cam.x = tcam.x = wx - (e.clientX - W/2) / z; cam.y = tcam.y = wy - (e.clientY - H/2) / z;
+}, {passive: false});
+
+function addIdea(text){
+  text = text.trim(); if (!text || ideas.some(i => i.text === text)) return;
+  const idea = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, status: 'loading'};
+  ideas.push(idea); spawn(idea, ...toWorld(W / 2, H - 60)); save(); recluster(); enqueue(idea);
+}
+$('#in').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.value.split(/\n|;/).forEach(addIdea); e.target.value = ''; }
+});
+const th = $('#thresh'); th.value = thresh;
+const thv = () => $('#thv').textContent = thresh.toFixed(2); thv();
+th.addEventListener('input', () => { thresh = +th.value; thv(); save(); recluster(); });
+const modeBtn = $('#mode'), setModeLabel = () => modeBtn.textContent = mode === 'image' ? '형상: 이미지' : '형상: 키워드';
+setModeLabel();
+modeBtn.onclick = () => { mode = mode === 'image' ? 'text' : 'image'; setModeLabel(); save(); clusters.forEach(applyShape); };
+$('#seed').onclick = () => ['도시 비둘기', '까마귀 지능', '철새 이동', '지하 납골당', '버려진 놀이공원', '폐역', '점균류', '균사체 네트워크',
+  '개미 군집', '등대', '빛 공해', '소금 사막'].forEach(addIdea);
+$('#reset').onclick = () => { if (confirm('모든 아이디어를 지울까요? 되돌릴 수 없습니다.')) { ideas = []; queue.length = 0; closePanel(); save(); recluster(); } };
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.activeElement !== kwIn) unfocus(); });
+// inline input for writing a keyword onto a fragment
+const kwIn = $('#kwin'); let kwEdit = null;
+function openKwInput(F, kw){
+  const h = kwHits.find(h => h.kw === kw); if (!F || !h) return;
+  kwEdit = {F, kw}; kwIn.value = kw.kind === 'user' ? kw.t : '';
+  kwIn.placeholder = kw.kind === 'user' ? '비우면 삭제' : '이 파편에 적을 키워드';
+  kwIn.style.left = Math.min(h.x, W - 230) + 'px'; kwIn.style.top = (h.y - 4) + 'px'; kwIn.classList.add('on'); kwIn.focus();
+}
+kwIn.addEventListener('keydown', e => {
+  if (e.key === 'Escape') return kwIn.blur();
+  if (e.key !== 'Enter' || e.isComposing || !kwEdit) return;
+  const {F, kw} = kwEdit, v = kwIn.value.trim(); F.notes ||= [];
+  if (kw.kind === 'user') v ? F.notes[kw.i] = v : F.notes.splice(kw.i, 1); else if (v) F.notes.push(v);
+  kwIn.blur(); save(); recluster();
+});
+kwIn.addEventListener('blur', () => { kwIn.classList.remove('on'); kwEdit = null; });
+
+// ---------- depth panel ----------
+function showTension(F, i){   // clicking a ⚠ fragment jumps to its explanation in the panel
+  if (!F) return; openId = F.id; renderPanel();
+  const el = document.getElementById(`t-${F.id}-${i}`); if (!el) return;
+  el.scrollIntoView({behavior: 'smooth', block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600);
+}
+function closePanel(){ openId = null; document.body.classList.remove('open'); }
+function renderPanel(){
+  const c = clusters.find(c => c.members.some(m => m.id === openId));
+  if (!c) return closePanel();
+  c.members.forEach(koreanize); c.members.forEach(fetchTensions);
+  document.body.classList.add('open');
+  const titles = new Set(ideas.map(i => i.w?.title));
+  const moreCount = new Map(); for (const m of c.members) for (const t of m.more || []) if (!titles.has(t)) moreCount.set(t, (moreCount.get(t) || 0) + 1);
+  const more = [...moreCount].sort((a, b) => b[1] - a[1]).slice(0, 14).map(x => x[0]);
+  const ao = [...new Map(c.members.flatMap(m => m.ao || []).map(a => [a.url, a])).values()].slice(0, 8);
+  const brs = bridges.filter(b => b.a === c || b.b === c).sort((a, b) => b.s - a.s).slice(0, 4);
+  const q = encodeURIComponent(c.rep.w?.enTitle || c.rep.text);
+  $('#panel').innerHTML = `
+    <header><h2><i style="background:${c.color}"></i>${esc(c.big ? kr(c.big) : kr(c.label))}</h2><button class="x mono" id="close" aria-label="닫기">esc</button></header>
+    <p class="muted">${c.members.length}개 조각 · 대표 개념 <b>${esc(c.rep.w ? view(c.rep.w).title : c.rep.text)}</b></p>
+    <h4 class="mono">조각과 그 아래</h4>
+    ${c.members.map(m => `<div class="idea"><div class="top"><h3>${esc(m.text)}</h3><button class="x" data-del="${m.id}" aria-label="삭제">✕</button></div>
+      ${m.w ? (v => `<div class="src">Wikipedia · <a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.title)} ↗</a>${
+        m.w.ko ? ' · 한국어 문서' : m.w.tr ? ' · 자동 번역' : m.w.lang === 'en' ? ' · 번역 중…' : ''}</div><p>${esc(v.extract)}</p>`)(view(m.w))
+        : `<div class="src">${m.status === 'loading' ? '깊이를 끌어오는 중…' : '연결된 문서를 찾지 못했어요'}</div>`}</div>`).join('')}
+    ${(() => {
+      const tens = c.members.flatMap(m => (m.w?.tensions || []).map((x, i) => ({m, x, i})));
+      const pending = c.members.some(m => m.w && !m.w.tensions);
+      return `<h4 class="mono">⚠ 긴장 — 문제 · 논란 · 영향</h4>${tens.map(({m, x, i}) => `<div class="tension" id="t-${m.id}-${i}">
+        <b>${esc(tsec(x))}</b> <small class="muted">${esc(m.text)}${x.lang === 'en' ? (x.tr ? ' · 자동 번역' : ' · 원문') : ''}</small>
+        <p>${esc(ttext(x))}</p><a class="out" href="${esc(x.url)}" target="_blank" rel="noopener">위키 섹션 ↗</a></div>`).join('')}
+        ${pending ? '<p class="muted">문제·논란 섹션을 찾는 중…</p>' : tens.length ? '' : '<p class="muted">문제·논란을 다룬 섹션이 없어요.</p>'}`;
+    })()}
+    ${more.length ? `<h4 class="mono">옆길 — 비슷하지만 다른 문서</h4><div class="chips">${more.map(t => `<button data-add="${esc(kr(t))}">${esc(kr(t))}</button>`).join('')}</div>` : ''}
+    <h4 class="mono">Atlas Obscura — 실제 장소</h4>
+    ${ao.length ? ao.map(a => `<a class="ao" href="${esc(a.url)}" target="_blank" rel="noopener">${a.img ? `<img src="${esc(a.img)}" alt="" loading="lazy">` : '<span class="ph"></span>'}
+      <span><b>${esc(kr(a.label))}</b><small>${esc(hasKo(a.desc) ? a.desc : trShort(a.desc))}</small></span></a>`).join('') : '<p class="muted">Wikidata에 연결된 장소가 없어요.</p>'}
+    <p style="margin-top:10px"><a class="out" href="https://www.atlasobscura.com/search?q=${q}" target="_blank" rel="noopener">Atlas Obscura에서 직접 검색 ↗</a></p>
+    ${brs.length ? `<h4 class="mono">의외의 다리 — 다른 군집과의 연결</h4>${brs.map(b => { const o = b.a === c ? b : {...b, i: b.j, j: b.i, b: b.a};
+      const sh = sharedTerms(o.i, o.j); return `<div class="bridge">${esc(o.i.text)} ↔ ${esc(o.j.text)} <span class="muted">(${esc(o.b.label)})</span>
+      <small>${sh.length ? '공유 개념: ' + sh.map(esc).join(', ') : '약한 연결'}</small></div>`; }).join('')}` : ''}`;
+  $('#close').onclick = unfocus;
+  $('#panel').querySelectorAll('[data-add]').forEach(b => b.onclick = () => addIdea(b.dataset.add));
+  $('#panel').querySelectorAll('[data-del]').forEach(b => b.onclick = () => removeIdea(b.dataset.del));
+  $('#panel').querySelectorAll('.idea p').forEach(p => p.onclick = () => p.classList.toggle('full'));
+}
+
+// ---------- boot ----------
+for (const i of ideas) spawn(i, (Math.random() - .5) * 600, (Math.random() - .5) * 400);
+recluster();
+ideas.filter(i => i.status === 'loading').forEach(enqueue);
+ideas.forEach(koreanize);   // older English entries get their Korean article / translation
+ideas.forEach(fetchTensions);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
