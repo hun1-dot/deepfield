@@ -370,12 +370,11 @@ function assign(r, base){
     p.n1 = b1; p.n2 = b2; }
 }
 const norm = t => (t || '').replace(/\s+/g, '').toLowerCase();
-const discPt = () => { const a = Math.random() * 6.2832, d = Math.sqrt(Math.random()) * .96; return { dx: Math.cos(a) * d, dy: Math.sin(a) * d }; };
 function ensureRt(n, origin){
   if (rt.has(n.id)) return rt.get(n.id);
   const from = origin || rt.get(n.parent) || { x: n.x || 0, y: n.y || 0 };
-  const r = { x: from.x, y: from.y, R: n.parent ? 46 : 66, rot: 0, m: 0, seed: Math.random() * 9,
-    ps: Array.from({ length: PER }, () => ({ x: from.x + (Math.random() - .5) * 16, y: from.y + (Math.random() - .5) * 16, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, s: Math.random(), tx: 0, ty: 0, a: .5, z: 0, ...discPt() })) };
+  const r = { x: from.x, y: from.y, R: n.parent ? 46 : 66, rot: 0, seed: Math.random() * 9,
+    ps: Array.from({ length: PER }, () => ({ x: from.x + (Math.random() - .5) * 16, y: from.y + (Math.random() - .5) * 16, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, s: Math.random(), tx: 0, ty: 0, a: .5, z: 0 })) };
   rt.set(n.id, r); assign(r, null);
   (async () => {
     const info = await lookup(n.text);
@@ -423,13 +422,12 @@ function frame(t){
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     // idle clouds turn and breathe like 3D blobs; the selected one flattens so its shape reads
     r.rot += ((focus ? 0 : Math.sin(time * .35 + r.seed) * .75) - r.rot) * .04;
-    const cs = Math.cos(r.rot), sn = Math.sin(r.rot); r.m += ((focus ? 1 : 0) - r.m) * .06;
+    const cs = Math.cos(r.rot), sn = Math.sin(r.rot);
     for (const p of r.ps) {
-      const X = p.dx + (p.tx - p.dx) * r.m, Y = p.dy + (p.ty - p.dy) * r.m;
-      const z = Math.sqrt(Math.max(0, 1 - X * X - Y * Y)), wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(Y, X) * 3 + time * .9 + r.seed);
-      p.z = -X * sn + z * cs;
+      const z = Math.sqrt(Math.max(0, 1 - p.tx * p.tx - p.ty * p.ty)), wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(p.ty, p.tx) * 3 + time * .9 + r.seed);
+      p.z = -p.tx * sn + z * cs;
       const amp = focus ? .3 : 1.4, k0 = time * .8 + p.s * 40;
-      const tx = r.x + (X * cs + z * sn) * wob * r.R + Math.sin(k0 + Y * 4) * amp, ty = r.y + Y * wob * r.R + Math.cos(k0 * 1.1 + X * 4) * amp;
+      const tx = r.x + (p.tx * cs + z * sn) * wob * r.R + Math.sin(k0 + p.ty * 4) * amp, ty = r.y + p.ty * wob * r.R + Math.cos(k0 * 1.1 + p.tx * 4) * amp;
       const k = .006 + .014 * p.s; p.vx += (tx - p.x) * k; p.vy += (ty - p.y) * k;
       const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
       if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 12 / cam.z ? -.5 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet toward the cursor
@@ -442,9 +440,6 @@ function frame(t){
         if (w < lo || w >= hi || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > maxL) continue; ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
       ctx.strokeStyle = `rgba(20,20,20,${al * fade})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
     }
-    // ball state: random chords criss-cross inside the sphere, like a dense cluster in a network graph
-    if (r.m < .95) { ctx.beginPath(); for (let i = 0; i < r.ps.length; i += 2) { const p = r.ps[i], q = r.ps[(i * 7 + 3) % r.ps.length]; ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
-      ctx.strokeStyle = `rgba(20,20,20,${.1 * (1 - r.m) * fade})`; ctx.lineWidth = .5 / cam.z; ctx.stroke(); }
     ctx.fillStyle = '#141414';
     for (const p of r.ps) { const depth = .55 + .45 * (p.z + 1) / 2, s = (.5 + 1.5 * p.a * p.a) * depth / cam.z;
       ctx.globalAlpha = (.25 + .75 * p.a) * depth * fade; ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2); }
