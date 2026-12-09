@@ -14,6 +14,16 @@ canvas{position:fixed;inset:0;display:block}
 #cv{pointer-events:none}
 #ov{cursor:grab;touch-action:none}
 #ov.drag{cursor:grabbing} #ov.point{cursor:pointer} #ov.move{cursor:move}
+#crumb{position:fixed;left:28px;top:70px;display:flex;gap:12px;align-items:center;opacity:0;pointer-events:none;transform:translateY(-4px);transition:opacity .4s,transform .4s}
+body.inroom #crumb{opacity:1;pointer-events:auto;transform:none}
+body.inroom #credit{opacity:0}
+#credit{transition:opacity .4s}
+#crumb h2{font-size:20px;font-weight:800;letter-spacing:-.01em}
+#crumb small{color:var(--dim)}
+#tip{position:fixed;pointer-events:none;max-width:280px;background:#fafaf8f2;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s;z-index:5}
+#tip.on{opacity:1;transform:none}
+#tip b{display:block;font-size:13px}
+#tip span{color:var(--dim)}
 .mono{font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;font-size:12px;font-weight:500}
 #brand{position:fixed;left:28px;top:24px;pointer-events:none}
 #brand b{font-size:13px;letter-spacing:.32em}
@@ -38,7 +48,7 @@ body.dragging #trash{opacity:1;transform:none}
 #toast{position:fixed;left:50%;top:22px;transform:translate(-50%,-12px);display:flex;gap:12px;align-items:center;background:#141414;color:#efefee;border-radius:999px;padding:7px 8px 7px 16px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:7}
 #toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
 #toast button{color:#efefee;border-color:#ffffff40;padding:4px 10px}
-#ed{position:fixed;z-index:6;display:none;resize:none;overflow:hidden;outline:none;background:#fff;color:var(--fg);border:1.5px solid #141414;border-radius:8px;font-family:Pretendard,"Malgun Gothic",sans-serif;font-weight:500;box-shadow:0 6px 24px #00000018}
+#ed{position:fixed;z-index:6;display:none;resize:none;overflow:hidden;outline:none;background:#fafaf8;color:var(--fg);border:0;border-bottom:2px solid #141414;border-radius:6px 6px 0 0;padding:4px 6px;font-family:Pretendard,"Malgun Gothic",sans-serif;box-shadow:0 10px 30px #00000014}
 #ed.on{display:block}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -48,18 +58,20 @@ body.dragging #trash{opacity:1;transform:none}
 <canvas id="ov" aria-label="아이디어 캔버스"></canvas>
 <div id="brand"><b class="mono">Deepfield</b><p class="mono">fragments → clusters → depth</p></div>
 <div id="controls">
-  <label class="mono" title="두 생각의 유사도가 이 값 이상이면 같은 구름으로 묶고, 연결 안 된 쌍에는 점선 제안을 띄웁니다. 유사도 = 위키 문서가 함께 가리키는 개념(70%) + 본문 단어(30%)">묶는 기준 <small>느슨</small><input id="thresh" type="range" min="0.05" max="0.6" step="0.01" aria-label="묶는 기준"><small>엄격</small><b id="thv"></b></label>
-  <button id="seeds" class="mono" title="선택한 생각 아래에 위키에서 찾은 씨앗(질문 · 관련 개념)을 보여줍니다"></button>
+  <label class="mono" title="두 생각의 유사도가 이 값 이상이면 같은 구름으로 묶습니다. 유사도 = 위키 문서가 함께 가리키는 개념(70%) + 본문 단어(30%)">묶는 기준 <small>느슨</small><input id="thresh" type="range" min="0.05" max="0.6" step="0.01" aria-label="묶는 기준"><small>엄격</small><b id="thv"></b></label>
+  <button id="seeds" class="mono" title="선택한 생각 옆에 위키에서 찾은 씨앗(질문 · 관련 개념)을 흐린 가지로 보여줍니다"></button>
   <button id="mode" class="mono"></button>
   <button id="seed" class="mono">예시</button>
   <button id="reset" class="mono">초기화</button>
 </div>
-<div id="empty">빈 곳을 더블클릭해 생각을 적거나, 아래에 단어를 던져보세요.<em>짧은 단어는 위키에서 생각의 씨앗을 찾아오고, 의미가 가까운 생각끼리는 점 구름으로 뭉칩니다</em></div>
-<div id="bar"><textarea id="in" placeholder="빠르게 던지기 (Enter로 추가 · 여러 줄 붙여넣기 가능)" aria-label="아이디어 입력"></textarea><small class="mono">더블클릭 새 생각 · Tab 가지 · Enter 형제 · F2 고치기 · 오른쪽 ● 끌어 연결 · 점선 클릭 = 제안 연결 · Del 삭제</small></div>
+<div id="empty">떠오르는 단어나 문장을 아래에 던져보세요.<em>의미가 가까운 것끼리 점 구름으로 뭉치고, 구름을 클릭하면 그 안에서 마인드맵을 여러 개 펼칠 수 있어요</em></div>
+<div id="crumb"><button id="back" class="mono">← 전체</button><h2 id="rname"></h2><small id="rinfo"></small></div>
+<div id="bar"><textarea id="in" placeholder="아이디어 조각 (Enter로 추가 · 여러 줄 붙여넣기 가능)" aria-label="아이디어 입력"></textarea><small class="mono" id="hint"></small></div>
 <div id="credit">자료: Wikipedia (CC BY-SA) · 저장은 이 브라우저에만 · 짧은 단어(4단어 이하)는 위키백과·번역 서비스로 전송되니 민감한 내용은 긴 문장으로 적거나 넣지 마세요</div>
 <div id="trash" aria-hidden="true">버리기</div>
 <div id="toast" role="status"><span></span><button id="undo">되돌리기</button></div>
 <textarea id="ed" aria-label="생각 고치기" rows="1"></textarea>
+<div id="tip"></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -74,13 +86,13 @@ const KEY = 'deepfield.v2';
 // storage may be missing or throw (sandboxed embeds such as Google Sites): run without saving then
 let store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
 let ideas = store.ideas || [];
-let links = store.links || [];          // your own connections, {a, b} = parent → child
+let links = store.links || [];          // only read once, to convert saves from the free-canvas version
 let thresh = store.th3 ?? 0.18;
 let mode = store.mode || 'image';
 let seedsOn = store.seeds ?? true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({
   ideas: ideas.filter(i => i.text).map(i => Object.fromEntries(Object.entries(i).filter(([k]) => k[0] !== '_'))),
-  links, th3: thresh, mode, seeds: seedsOn })); } catch (e) {} };
+  th3: thresh, mode, seeds: seedsOn })); } catch (e) {} };
 const PER = 160;                       // particles owned by each idea
 const PALETTE = ['#141414'];  // monochrome, per the reference
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -140,7 +152,7 @@ async function pump(){
     if (!ideas.includes(idea) || idea.text !== text) continue;   // edited meanwhile: the new text is already queued
     Object.assign(idea, patch);
     if (idea.w) { koreanize(idea); fetchTensions(idea); }
-    save(); recluster(); if (idea.auto) placeAuto(idea); burst(idea); await sleep(300);   // stay polite to the Wikimedia APIs
+    save(); recluster(); burst(idea); await sleep(300);   // stay polite to the Wikimedia APIs
   }
   busy = false;
 }
@@ -237,18 +249,35 @@ function fetchTensions(m){         // sequential queue: polite to Wikimedia, one
 }
 const tsec = x => x.trSec || x.sec;
 
-let clusters = [], S = [], sugg = [];
+// ---------- trees: a root idea is a fragment in the clouds; its branches are the mind map you grow inside ----------
+const byId = id => ideas.find(i => i.id === id);
+const kidsOf = new Map();
+const kids = m => kidsOf.get(m.id) || [];
+const isRoot = m => !m.parent;
+const treeOf = m => [m, ...kids(m).flatMap(treeOf)];
+const depthOf = m => { let d = 0; for (let p = m; p?.parent && d < 50; p = byId(p.parent)) d++; return d; };
+
+let clusters = [], S = [], bridges = [], fr = [], room = null;
 function recluster(){
+  kidsOf.clear(); for (const i of ideas) if (i.parent) { if (!kidsOf.has(i.parent)) kidsOf.set(i.parent, []); kidsOf.get(i.parent).push(i); }
+  fr = ideas.filter(i => isRoot(i) && i.text);
   $('#empty').style.display = ideas.length ? 'none' : '';
-  linkDf = new Map(); for (const i of ideas) for (const t of new Set(linksOf(i))) linkDf.set(t, (linkDf.get(t) || 0) + 1);
-  const tv = tfidf(ideas.map(i => tokens(docOf(i))));
-  ideas.forEach((d, i) => { d._i = i; d._v = tv[i]; d._l = new Set(linksOf(d)); });
-  // shared article links carry the meaning; text fills in when links are missing (your own sentences, failed searches)
-  S = ideas.map((a, i) => ideas.map((b, j) => i === j ? 1 : a.w?.links && b.w?.links ? .7 * linkSim(a._l, b._l) + .3 * cos(a._v, b._v) : cos(a._v, b._v)));
-  clusters = agglo(S, thresh).map(g => {
-    const members = g.map(i => ideas[i]);
-    const score = i => g.reduce((s, j) => s + S[i][j], 0) + (ideas[i].w?.thumb ? 0.25 : 0);
-    const rep = ideas[g.reduce((a, b) => score(b) > score(a) ? b : a)];
+  linkDf = new Map(); for (const i of fr) for (const t of new Set(linksOf(i))) linkDf.set(t, (linkDf.get(t) || 0) + 1);
+  // a mind map's branches count toward what its root means
+  const tv = tfidf(fr.map(i => tokens(docOf(i) + ' ' + treeOf(i).slice(1).map(n => n.text).join(' '))));
+  fr.forEach((d, i) => { d._i = i; d._v = tv[i]; d._l = new Set(linksOf(d)); });
+  S = fr.map((a, i) => fr.map((b, j) => i === j ? 1 : a.w?.links && b.w?.links ? .7 * linkSim(a._l, b._l) + .3 * cos(a._v, b._v) : cos(a._v, b._v)));
+  let groups = agglo(S, thresh);
+  // maps you started inside a cloud stay in that cloud: a root with a home joins its home's group (after clustering, so it never splits the group)
+  const gi = new Map(); groups.forEach((g, k) => g.forEach(i => gi.set(fr[i].id, k)));
+  const up = groups.map((_, k) => k), find = k => up[k] === k ? k : (up[k] = find(up[k]));
+  for (const m of fr) if (m.home && gi.has(m.home)) up[find(gi.get(m.id))] = find(gi.get(m.home));
+  const merged = new Map(); groups.forEach((g, k) => { const r = find(k); merged.set(r, (merged.get(r) || []).concat(g)); });
+  groups = [...merged.values()];
+  clusters = groups.map(g => {
+    const members = g.map(i => fr[i]);
+    const score = i => g.reduce((s, j) => s + S[i][j], 0) + (fr[i].w?.thumb ? 0.25 : 0);
+    const rep = fr[g.reduce((a, b) => score(b) > score(a) ? b : a)];
     // keywords: centroid terms that show up in at least two members
     const cen = new Map(), cnt = new Map();
     for (const m of members) for (const [t, x] of m._v) if (t[0] !== '§') { cen.set(t, (cen.get(t) || 0) + x); cnt.set(t, (cnt.get(t) || 0) + 1); }
@@ -257,20 +286,27 @@ function recluster(){
     const tScore = t => tokens(t).reduce((n, w) => n + (cen.get(w) || 0), 0);
     const sharedL = [...lc].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1] || tScore(b[0]) - tScore(a[0]) || linkDf.get(a[0]) - linkDf.get(b[0])).map(x => x[0]);
     const kw = members.length < 2 ? [] : (sharedL.length ? sharedL : [...cen].filter(([t]) => cnt.get(t) >= 2).sort((a, b) => b[1] - a[1]).map(x => x[0])).slice(0, 2).map(t => clip(t, 18));
+    const known = members.filter(m => m.cx != null);
+    const x = known.length ? known.reduce((s, m) => s + m.cx, 0) / known.length : (Math.random() - .5) * 300;
+    const y = known.length ? known.reduce((s, m) => s + m.cy, 0) / known.length : (Math.random() - .5) * 300;
     // a big keyword only when the group really hangs together; a loose threshold can pair unrelated ideas through a stray shared link
     let pairs = 0, sum = 0; for (const i of g) for (const j of g) if (i < j) { sum += S[i][j]; pairs++; }
     const loose = members.length > 1 && sum / pairs < .12;
     return { g, members, rep, kw, loose, big: members.length > 1 && !loose ? kw[0] : null,
-      color: PALETTE[hash(rep.id) % PALETTE.length], x: 0, y: 0, R: 70 };
+      label: loose ? '느슨한 묶음 · ' + members.length + '개' : kw.length ? kw.join(' · ') : (rep.w?.title || rep.text),
+      color: PALETTE[hash(rep.id) % PALETTE.length], x, y, R: 62 * Math.sqrt(members.length) + 18 };
   });
-  // suggestions: close in meaning but not connected by you yet; at most two per idea so the canvas stays calm
-  const linked = new Set(links.flatMap(l => [l.a + '|' + l.b, l.b + '|' + l.a])), cand = [];
-  for (let i = 0; i < ideas.length; i++) for (let j = i + 1; j < ideas.length; j++)
-    if (S[i][j] >= Math.max(thresh, .12) && ideas[i].text && ideas[j].text && !linked.has(ideas[i].id + '|' + ideas[j].id)) cand.push({i: ideas[i], j: ideas[j], s: S[i][j]});
-  cand.sort((a, b) => b.s - a.s); sugg = []; const deg = new Map();
-  for (const c of cand) {
-    if ((deg.get(c.i) || 0) >= 2 || (deg.get(c.j) || 0) >= 2) continue;
-    sugg.push(c); deg.set(c.i, (deg.get(c.i) || 0) + 1); deg.set(c.j, (deg.get(c.j) || 0) + 1);
+  bridges = [];
+  for (let a = 0; a < clusters.length; a++) for (let b = a + 1; b < clusters.length; b++) {
+    let best = 0;
+    for (const i of clusters[a].g) for (const j of clusters[b].g) best = Math.max(best, S[i][j]);
+    if (best > thresh * 0.35) bridges.push({ a: clusters[a], b: clusters[b], s: best });
+  }
+  // the room you're in follows its cloud as clusters re-form
+  if (room) {
+    let best = null, bo = 0;
+    for (const c of clusters) { const o = c.members.filter(m => room.ids.has(m.id)).length; if (o > bo) { bo = o; best = c; } }
+    if (best) { room.c = best; room.ids = new Set(best.members.map(m => m.id)); updateCrumb(); } else exitRoom();
   }
   clusters.forEach(applyShape);
 }
@@ -386,11 +422,14 @@ async function koreanize(m){      // English article -> its Korean Wikipedia art
 }
 const view = w => ({title: w.ko?.title || w.title, url: w.ko?.url || w.url, extract: w.ko?.extract || w.tr || w.extract});
 
-// ---------- nodes: your text, laid out in world units ----------
-const NODE_FONT = '500 14px Pretendard,"Malgun Gothic",sans-serif', LH = 20, PADX = 12, PADY = 9, MAXW = 220;
+// ---------- nodes inside a room: text on a hairline, roots marked with a dot (x = left edge, y = middle) ----------
+const PF = 'Pretendard,"Malgun Gothic",sans-serif', MAXW = 240, DOT = 20;
+const STYLES = [{f: '700 18px', lh: 26, c: '#141414'}, {f: '600 15px', lh: 22, c: '#141414'}, {f: '500 14px', lh: 20, c: '#3a3a38'}];
+const styleOf = m => STYLES[Math.min(2, depthOf(m))];
 function lay(m){
-  if (m._lay?.t === m.text) return m._lay;
-  octx.font = NODE_FONT; const lines = [];
+  const st = styleOf(m), font = st.f + ' ' + PF, key = m.text + '|' + font;
+  if (m._lay?.k === key) return m._lay;
+  octx.font = font; const lines = [];
   for (const para of (m.text || '').split('\n')) {
     let cur = '';
     for (const tok of para.split(/(?<=\s)/)) {      // word wrap, falling back to characters for long words
@@ -400,122 +439,196 @@ function lay(m){
     }
     lines.push(cur.trimEnd());
   }
-  const w = Math.max(56, ...lines.map(l => octx.measureText(l).width)) + PADX * 2;
-  return m._lay = {t: m.text, lines, w, h: lines.length * LH + PADY * 2};
+  const tw = Math.max(36, ...lines.map(l => octx.measureText(l).width)), pad = isRoot(m) ? DOT : 0;
+  return m._lay = {k: key, font, st, lines, tw, pad, w: tw + pad, h: lines.length * st.lh};
 }
 document.fonts?.ready.then(() => ideas.forEach(m => m._lay = null));
+// where a branch line leaves a node, and where it lands on one
+const outPt = m => { const L = lay(m); return isRoot(m) ? [m._x + L.w + 8, m._y] : [m._x + L.w + 3, m._y + L.h / 2 + 4]; };
+const inPt = m => { const L = lay(m); return isRoot(m) ? [m._x - 6, m._y] : [m._x - 3, m._y + L.h / 2 + 4]; };
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-function makeIdea(text, x, y, auto = false){
-  const m = {id: uid(), text, x, y, auto, status: text && isShort(text) ? 'loading' : 'memo'};
-  m._x = x; m._y = y; ideas.push(m); spawn(m, x, y); return m;
-}
-const clear = (x, y, self) => ideas.every(n => n === self || Math.abs(n.x - x) > (lay(n).w + 160) / 2 + 20 || Math.abs(n.y - y) > lay(n).h / 2 + 30);
-function freeSpot(x, y, self){
-  for (let k = 0; k < 40; k++) { const yy = y + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 52; if (clear(x, yy, self)) return [x, yy]; }
-  return [x, y];
-}
-function freeAround(o, self){
-  for (const r of [240, 330, 430]) for (const k of [0, 1, -1, 2, -2, 6, 5, -5, 4, -4, 3, -3]) {
-    const a = k * Math.PI / 6, x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r * .5;
-    if (clear(x, y, self)) return [x, y];
-  }
-  return freeSpot(o.x + 240, o.y, self);
-}
-// thrown in from the bar: once its meaning is known, it settles next to the most similar idea you've placed
-function placeAuto(m){
-  m.auto = false; let best = Math.max(thresh, .12), o = null;
-  for (const n of ideas) if (n !== m && !n.auto && n.text && S[m._i]?.[n._i] > best) { best = S[m._i][n._i]; o = n; }
-  if (o) [m.x, m.y] = freeAround(o, m);
-  save();
-}
-function addIdea(text){
-  text = text.trim(); if (!text || ideas.some(i => i.text === text)) return;
-  const [cx, cy] = toWorld(W / 2, H / 2 - 40);
-  const m = makeIdea(text, ...freeSpot(cx + (Math.random() - .5) * 80, cy + (Math.random() - .5) * 40), true);
-  save(); recluster();
-  m.status === 'loading' ? enqueue(m) : placeAuto(m);
-}
-function createChild(p, text = ''){
-  const kids = links.filter(l => l.a === p.id).map(l => byId(l.b)).filter(Boolean);
-  const x = p.x + lay(p).w / 2 + 140, y = kids.length ? Math.max(...kids.map(k => k.y)) + 52 : p.y;
-  const m = makeIdea(text, ...freeSpot(x, y)); links.push({a: p.id, b: m.id});
-  save(); recluster(); if (m.status === 'loading') enqueue(m);
+function makeIdea(text, x, y, extra = {}){
+  const m = {id: uid(), text, ...extra};
+  m.status = !text ? 'memo' : !isShort(text) ? 'memo' : isRoot(m) ? 'loading' : 'idle';   // branches look themselves up only when you select them
+  if (x != null) { m.x = m._x = x; m.y = m._y = y; }
+  ideas.push(m);
+  if (isRoot(m)) spawn(m, room ? room.c.x : 0, room ? room.c.y : 0);
   return m;
-}
-function createSibling(s){
-  const up = links.find(l => l.b === s.id), p = up && byId(up.a);
-  if (p) return createChild(p);
-  const m = makeIdea('', ...freeSpot(s.x, s.y + lay(s).h / 2 + 34)); save(); recluster(); return m;
 }
 function setText(m, v){
   m.text = v; m._lay = null; delete m.w; delete m.more; m._ts = m._kz = false;
-  m.status = isShort(v) ? 'loading' : 'memo';
+  m.status = !isShort(v) ? 'memo' : isRoot(m) || sel === m ? 'loading' : 'idle';
   save(); recluster(); if (m.status === 'loading') enqueue(m);
 }
-const byId = id => ideas.find(i => i.id === id);
 
-// seeds: one-line prompts from Wikipedia, shown only under the selected idea; click one to grow it as a branch
+// ---------- room layout ----------
+const roomRoots = () => room ? [...room.c.members, ...ideas.filter(i => isRoot(i) && !i.text && i._room === room)] : [];
+const roomNodes = () => roomRoots().flatMap(treeOf);
+const clearR = (x, y, self, w = 150) => roomNodes().every(n => n === self || n.x == null || x + w < n.x - 12 || x > n.x + lay(n).w + 12 || Math.abs(n.y - y) > lay(n).h / 2 + 15);
+function freeSpotR(x, y, self){ for (let k = 0; k < 60; k++) { const yy = y + k * 30; if (clearR(x, yy, self)) return [x, yy]; } return [x, y]; }
+function childSpot(p){
+  const ks = kids(p).filter(k => k.x != null && k.text);
+  const x = p.x + lay(p).w + (isRoot(p) ? 60 : 44);
+  const y = ks.length ? Math.max(...ks.map(k => k.y + lay(k).h / 2)) + 30 : p.y;
+  return freeSpotR(x, y);
+}
+// trees that came from elsewhere get a spot; overlapping maps are pushed apart
+function arrange(){
+  const rs = roomRoots(); let bottom = null;
+  for (const r of rs) for (const n of treeOf(r)) if (n.x != null) bottom = Math.max(bottom ?? -1e9, n.y + lay(n).h / 2);
+  for (const r of rs) {
+    if (r.x == null) { r.x = 0; r.y = bottom == null ? 0 : bottom + 80; }
+    for (const n of treeOf(r)) { if (n.x == null) [n.x, n.y] = childSpot(byId(n.parent)); bottom = Math.max(bottom ?? -1e9, n.y + lay(n).h / 2); }
+  }
+  const boxes = rs.map(r => { const t = treeOf(r);
+    return {t, x0: Math.min(...t.map(n => n.x)), x1: Math.max(...t.map(n => n.x + lay(n).w)), y0: Math.min(...t.map(n => n.y - lay(n).h / 2)), y1: Math.max(...t.map(n => n.y + lay(n).h / 2))}; })
+    .sort((a, b) => a.y0 - b.y0);
+  for (let i = 1; i < boxes.length; i++) for (let j = 0; j < i; j++) {
+    const a = boxes[j], b = boxes[i];
+    if (b.x0 < a.x1 + 40 && a.x0 < b.x1 + 40 && b.y0 < a.y1 + 60 && a.y0 < b.y1 + 60) {
+      const d = a.y1 + 60 - b.y0; for (const n of b.t) n.y += d; b.y0 += d; b.y1 += d;
+    }
+  }
+  save();
+}
+function fitRoom(){
+  const ns = roomNodes().filter(n => n.x != null); if (!ns.length) { trc.x = 0; trc.y = 0; trc.z = 1; return; }
+  const x0 = Math.min(...ns.map(n => n.x)), x1 = Math.max(...ns.map(n => n.x + lay(n).w)), y0 = Math.min(...ns.map(n => n.y - 20)), y1 = Math.max(...ns.map(n => n.y + 20));
+  trc.z = Math.min(1.15, (W - 160) / (x1 - x0 + 200), (H - 260) / (y1 - y0 + 120)); trc.x = (x0 + x1) / 2; trc.y = (y0 + y1) / 2 + 20 / trc.z;
+}
+let overCam = null;
+function enterRoom(c){
+  overCam = {...tcam}; room = {c, ids: new Set(c.members.map(m => m.id))}; sel = null; hoverI = hoverC = null; $('#tip').classList.remove('on');
+  arrange(); fitRoom(); Object.assign(rc, trc);
+  for (const n of roomNodes()) { n._x = n.x; n._y = n.y; }
+  for (const m of c.members) if (m.w) { koreanize(m); fetchTensions(m); }
+  document.body.classList.add('inroom'); updateCrumb(); setHint();
+}
+function exitRoom(){
+  if (!room) return;
+  if (editing) commitEdit();
+  room = null; sel = null; Object.assign(tcam, overCam || {x: 0, y: 0, z: 1});
+  document.body.classList.remove('inroom'); setHint();
+}
+function updateCrumb(){
+  if (!room) return; const c = room.c, n = c.members.length;
+  $('#rname').textContent = kr(c.big || (n > 1 ? c.label : c.rep.text));
+  $('#rinfo').textContent = `마인드맵 ${n}개 · 생각 ${roomNodes().filter(x => x.text).length}개`;
+}
+const setHint = () => {
+  $('#hint').textContent = room ? '더블클릭 새 마인드맵 · Tab 가지 · Enter 형제 · Shift+Tab 올리기 · 다른 생각 위로 끌어 놓기 = 옮겨 붙이기 · Esc 나가기'
+    : '구름 클릭 = 안으로 들어가기 · 조각 드래그 → 버리기 · 휠 = 확대';
+  $('#in').placeholder = room ? '이 군집에 새 마인드맵 던지기 (Enter)' : '아이디어 조각 (Enter로 추가 · 여러 줄 붙여넣기 가능)';
+};
+
+function addIdea(text){
+  text = text.trim(); if (!text || ideas.some(i => i.text === text && isRoot(i))) return;
+  if (room) {
+    const m = makeIdea(text, null, null, {home: room.c.rep.id}); m._room = room;
+    save(); recluster(); arrange(); m._x = m.x; m._y = m.y; if (m.status === 'loading') enqueue(m); updateCrumb();
+    return;
+  }
+  const m = makeIdea(text); spawn(m, ...toWorld(W / 2, H - 60)); save(); recluster(); if (m.status === 'loading') enqueue(m);
+}
+function createChild(p, text = ''){
+  const m = makeIdea(text, ...childSpot(p), {parent: p.id});
+  m._x = outPt(p)[0]; m._y = p._y;                      // grows out of its parent
+  save(); recluster(); arrange(); if (m.status === 'loading') enqueue(m); updateCrumb();
+  return m;
+}
+function createSibling(s){
+  if (s.parent) return createChild(byId(s.parent));
+  const m = makeIdea('', ...freeSpotR(s.x, s.y + lay(s).h / 2 + 60), {home: room.c.rep.id}); m._room = room;
+  recluster(); return m;
+}
+function promote(m){              // Shift+Tab: one level up; a first-level branch becomes its own map in this room
+  const p = byId(m.parent); if (!p) return;
+  if (p.parent) m.parent = p.parent; else { delete m.parent; m.home = p.home || p.id; m._room = room; m.status = m.text && isShort(m.text) ? 'loading' : m.status; spawn(m, room.c.x, room.c.y); }
+  m._lay = null; [m.x, m.y] = freeSpotR(m.x - 60, m.y, m);
+  save(); recluster(); if (m.status === 'loading') enqueue(m);
+}
+function reparent(m, t){
+  if (treeOf(m).includes(t)) return;
+  const tree = treeOf(m), [nx, ny] = childSpot(t), dx = nx - m.x, dy = ny - m.y;
+  m.parent = t.id; delete m.home; delete m._p; for (const n of tree) { n.x += dx; n.y += dy; n._lay = null; }
+  save(); recluster(); arrange(); updateCrumb();
+}
+
+// ghost branches: one-line prompts from Wikipedia beside the selected idea; click one to make it real
 function seedsOf(m){
   if (!m || !seedsOn || !m.text) return [];
   if (m.status === 'loading') return [{kind: 'wait', label: '씨앗 찾는 중…'}];
   if (!m.w) return [];
   const have = new Set(ideas.map(i => i.text)), seen = new Set([m.text, m.w.title, m.w.enTitle]), out = [];
-  const add = (kind, label, text) => { if (!text || seen.has(text) || have.has(text)) return; seen.add(text); out.push({kind, label: clip(label, 26), text, m}); };
-  (m.w.tensions || []).slice(0, 2).forEach(x => { const s = tsec(x); add('q', '? ' + s, `${s}${josa(s)} 어떻게 풀까?`); });
-  linksOf(m).filter(t => linkDf.get(t) >= 2).sort((a, b) => linkDf.get(a) - linkDf.get(b)).slice(0, 2).forEach(t => { const k = kr(t); add('shared', '↔ ' + k, k); });
+  const add = (kind, label, text) => { if (out.length >= 4 || !text || seen.has(text) || have.has(text)) return; seen.add(text); out.push({kind, label: clip(label, 28), text, m}); };
+  (m.w.tensions || []).slice(0, 2).forEach(x => { const s = tsec(x); add('q', s + josa(s) + ' 어떻게 풀까?', `${s}${josa(s)} 어떻게 풀까?`); });
+  linksOf(m).filter(t => linkDf.get(t) >= 2).sort((a, b) => linkDf.get(a) - linkDf.get(b)).slice(0, 2).forEach(t => { const k = kr(t); add('shared', k, k); });
   (m.more || []).slice(0, 3).forEach(t => { const k = kr(t); add('more', k, k); });
-  const v = view(m.w); out.push({kind: 'src', label: clip('위키 · ' + v.title, 24) + ' ↗', url: v.url});
+  const v = view(m.w); out.push({kind: 'src', label: clip('위키 · ' + v.title, 26) + ' ↗', url: v.url});
   return out;
+}
+function useSeed(s){
+  if (s.kind === 'wait') return;
+  if (s.kind === 'src') return void open(s.url, '_blank', 'noopener');
+  createChild(s.m, s.text);
 }
 
 // ---------- particles ----------
-let cam = {x: 0, y: 0, z: 1}, tcam = {...cam}, time = 0;
+let cam = {x: 0, y: 0, z: 1}, tcam = {...cam}, rc = {x: 0, y: 0, z: 1}, trc = {...rc}, time = 0, rv = 0;
 const toWorld = (sx, sy) => [(sx - W/2) / cam.z + cam.x, (sy - H/2) / cam.z + cam.y];
 const S2 = (x, y) => [(x - cam.x) * cam.z + W/2, (y - cam.y) * cam.z + H/2];
+const toRoom = (sx, sy) => [(sx - W/2) / rc.z + rc.x, (sy - H/2) / rc.z + rc.y];
+const S2R = (x, y) => [(x - rc.x) * rc.z + W/2, (y - rc.y) * rc.z + H/2];
 function spawn(idea, x, y){
   idea._p = Array.from({length: PER}, () => ({ x: x + (Math.random() - .5) * 20, y: y + (Math.random() - .5) * 20,
     vx: (Math.random() - .5) * 6, vy: -Math.random() * 10, tx: 0, ty: 0, a: .5, z: 0, s: Math.random(), m: idea }));
 }
 function burst(idea){ for (const p of idea._p || []) { const a = Math.random() * 6.283, v = 4 + Math.random() * 8; p.vx += Math.cos(a) * v; p.vy += Math.sin(a) * v; } }
+const anchor = (c, m) => { const k = c.members.length, i = c.members.indexOf(m), a = i / k * 6.283 - 1.571, r = k === 1 ? 0 : c.R * .55;
+  return [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r]; };
 
-let mouse = {x: -1e4, y: -1e4, wx: -1e4, wy: -1e4}, sel = null, hoverN = null, hoverHit = null, seedHits = [], down = null, linkDrag = null;
-const handlePos = m => [m._x + lay(m).w / 2 + 12, m._y];
-const bez = (a, b, t) => { const dx = (b._x - a._x) * .5, u = 1 - t;
-  return [u*u*u*a._x + 3*u*u*t*(a._x + dx) + 3*u*t*t*(b._x - dx) + t*t*t*b._x, (u*u*u + 3*u*u*t) * a._y + (3*u*t*t + t*t*t) * b._y]; };
-function distSeg(x1, y1, x2, y2, px, py){ const dx = x2 - x1, dy = y2 - y1, L = dx*dx + dy*dy || 1, t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / L)); return Math.hypot(x1 + t*dx - px, y1 + t*dy - py); }
-function distCurve(a, b, px, py){ let d = 1e9, p = bez(a, b, 0); for (let k = 1; k <= 20; k++) { const q = bez(a, b, k / 20); d = Math.min(d, distSeg(p[0], p[1], q[0], q[1], px, py)); p = q; } return d; }
-function nodeAt(wx, wy){ for (let k = ideas.length - 1; k >= 0; k--) { const m = ideas[k], L = lay(m); if (Math.abs(wx - m._x) < L.w / 2 && Math.abs(wy - m._y) < L.h / 2) return m; } return null; }
-function hitTest(wx, wy){
-  const tol = 6 / cam.z;
-  for (const h of seedHits) if (wx > h.x && wx < h.x + h.w && wy > h.y && wy < h.y + h.h) return {type: 'seed', seed: h.s};
-  for (const m of new Set([hoverN, sel])) if (m && ideas.includes(m)) { const [hx, hy] = handlePos(m); if (Math.hypot(wx - hx, wy - hy) < Math.max(9, 9 / cam.z)) return {type: 'handle', m}; }
-  const m = nodeAt(wx, wy); if (m) return {type: 'node', m};
-  for (const l of links) { const a = byId(l.a), b = byId(l.b); if (a && b && distCurve(a, b, wx, wy) < tol) return {type: 'link', l}; }
-  for (const s of sugg) if (distSeg(s.i._x, s.i._y, s.j._x, s.j._y, wx, wy) < tol) return {type: 'sugg', s};
-  return null;
-}
+let mouse = {x: -1e4, y: -1e4, wx: -1e4, wy: -1e4}, hoverC = null, hoverI = null, grab = null, down = null;
+let sel = null, hoverHit = null, ghostHits = [], dropT = null;
 
 function frame(t){
   time = t / 1000;
-  for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .08;
-  const dragged = down?.moved && down.hit?.type === 'node' ? down.hit.m : null;
-  for (const m of ideas) if (m !== dragged) { m._x += (m.x - m._x) * .18; m._y += (m.y - m._y) * .18; }
-  // each cloud sits behind its members, wherever you put them
-  for (const c of clusters) {
-    let sx = 0, sy = 0; for (const m of c.members) { sx += m._x; sy += m._y; }
-    c.x = sx / c.members.length; c.y = sy / c.members.length;
-    let r = 0; for (const m of c.members) r = Math.max(r, Math.hypot(m._x - c.x, m._y - c.y) + lay(m).w * .35);
-    c.R = Math.min(300, Math.max(70, r + 30));
+  rv += ((room ? 1 : 0) - rv) * .07;
+  if (room) { tcam.x = room.c.x; tcam.y = room.c.y; tcam.z = Math.min(W, H) * .34 / room.c.R; }
+  for (const k of ['x', 'y', 'z']) { cam[k] += (tcam[k] - cam[k]) * .08; rc[k] += (trc[k] - rc[k]) * .2; }
+  // cluster layout: soft repulsion + gentle gravity
+  for (const a of clusters) {
+    a.vx = (a.vx || 0) - a.x * .0006; a.vy = (a.vy || 0) - a.y * .0006;
+    for (const b of clusters) if (a !== b) {
+      const dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy) || 1, min = a.R + b.R + 110;
+      if (d < min) { const f = (min - d) / d * .035; a.vx += dx * f; a.vy += dy * f; }
+    }
   }
+  for (const c of clusters) { c.vx *= .82; c.vy *= .82; c.x += c.vx; c.y += c.vy; for (const m of c.members) { m.cx = c.x; m.cy = c.y; } }
+  const moving = down?.moved && down.hit?.type === 'node' ? new Set(treeOf(down.hit.m)) : null;
+  if (room) for (const n of roomNodes()) if (n.x != null && !moving?.has(n)) { n._x += (n.x - n._x) * .22; n._y += (n.y - n._y) * .22; }
 
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = 'rgba(239,239,238,.72)'; ctx.fillRect(0, 0, W, H);     // motion trails
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W/2 - cam.x * cam.z), DPR * (H/2 - cam.y * cam.z));
+
+  // bridges between clusters: thin straight graph edges
+  ctx.lineWidth = .8 / cam.z;
+  if (rv < .98) for (const br of bridges) {
+    const lit = hoverC === br.a || hoverC === br.b;
+    ctx.strokeStyle = `rgba(20,20,20,${Math.min(.45, br.s * (lit ? 2.5 : .9)) * (1 - rv)})`;
+    ctx.beginPath(); ctx.moveTo(br.a.x, br.a.y); ctx.lineTo(br.b.x, br.b.y); ctx.stroke();
+  }
   const rr = 70 / cam.z;
   for (const c of clusters) {
-    const focus = sel && c.members.includes(sel), fade = (sel && !focus ? .4 : 1) * .6;   // the cloud is background now: text first
+    const inside = room?.c === c;
+    const fade = inside ? 1 - .7 * rv : (1 - rv) * (hoverC && hoverC !== c ? .3 : 1);
+    if (fade < .02) continue;
+    const focus = inside || hoverC === c;
+    // entering: the cloud bursts outward around you and becomes the room's backdrop
+    c.ex = (c.ex || 0) + ((inside ? 1 : 0) - (c.ex || 0)) * .05;
+    const ex = c.ex > .002 ? c.ex : 0;
     // idle: the cloud turns and breathes like a 3D blob; focused: it flattens so the shape reads clearly
     c.rot = (c.rot || 0) + ((focus ? 0 : Math.sin(time * .35 + c.R) * .75) - (c.rot || 0)) * .04;
     const cs = Math.cos(c.rot), sn = Math.sin(c.rot);
@@ -523,17 +636,22 @@ function frame(t){
       const z = Math.sqrt(Math.max(0, 1 - p.tx * p.tx - p.ty * p.ty));
       const wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(p.ty, p.tx) * 3 + time * .9 + c.R);
       p.z = -p.tx * sn + z * cs;
-      const amp = focus ? .3 : p.m.status === 'loading' ? 9 : 1.4, n = time * .8 + p.s * 40;
-      const tx = c.x + (p.tx * cs + z * sn) * wob * c.R + Math.sin(n + p.ty * 4) * amp;
-      const ty = c.y + p.ty * wob * c.R + Math.cos(n * 1.1 + p.tx * 4) * amp;
+      const amp = inside ? 3 : focus ? .2 : p.m.status === 'loading' ? 9 : 1.4, n = time * .8 + p.s * 40;
+      let tx = c.x + (p.tx * cs + z * sn) * wob * c.R + Math.sin(n + p.ty * 4) * amp;
+      let ty = c.y + p.ty * wob * c.R + Math.cos(n * 1.1 + p.tx * 4) * amp;
+      if (ex) {
+        const sp = 1 + ex * (1.1 + 1.8 * p.s), a = ex * (p.s - .5) * .8 + (inside ? time * .02 * (p.s - .5) : 0), dx = tx - c.x, dy = ty - c.y;
+        tx = c.x + (dx * Math.cos(a) - dy * Math.sin(a)) * sp; ty = c.y + (dx * Math.sin(a) + dy * Math.cos(a)) * sp;
+      }
+      if (grab && p.m === grab) { tx = mouse.wx + p.tx * 22; ty = mouse.wy + p.ty * 22; }
       const k = .006 + .014 * p.s;
       p.vx += (tx - p.x) * k; p.vy += (ty - p.y) * k;
       const dx = p.x - mouse.wx, dy = p.y - mouse.wy, d2 = dx * dx + dy * dy;
-      if (d2 < rr * rr && !down) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 14 / cam.z ? -.55 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet with a small hollow core
+      if (!room && d2 < rr * rr && !grab) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 14 / cam.z ? -.55 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet with a small hollow core
       p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
     }
     // plexus lines, bucketed by how strongly both ends sit on the shape
-    const maxL = c.R * .45;
+    const maxL = c.R * .45 * (1 + 2 * ex);
     for (const [lo, hi, a, lw] of [[0, .45, .1, .5], [.45, .75, .26, .8], [.75, 2, .7, 1.4]]) {
       ctx.beginPath();
       for (const p of c.ps || []) for (const q of [p.n1, p.n2]) {
@@ -541,7 +659,7 @@ function frame(t){
         if (w < lo || w >= hi || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > maxL) continue;
         ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
       }
-      ctx.strokeStyle = `rgba(20,20,20,${a * fade})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
+      ctx.strokeStyle = `rgba(20,20,20,${a * fade * (1 - ex * .8)})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
     }
     ctx.fillStyle = '#141414';
     for (const p of c.ps || []) {
@@ -552,187 +670,241 @@ function frame(t){
     ctx.globalAlpha = 1;
   }
 
-  // ---------- overlay: crisp, no trails ----------
-  const z = cam.z, o = octx;
+  const o = octx;
   o.setTransform(DPR, 0, 0, DPR, 0, 0); o.clearRect(0, 0, W, H);
-  o.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W/2 - cam.x * z), DPR * (H/2 - cam.y * z));
-  o.lineJoin = 'round'; o.textBaseline = 'alphabetic';
-  const halo = (t, x, y) => { o.save(); o.strokeStyle = '#efefee'; o.lineWidth = 4; o.strokeText(t, x, y); o.restore(); o.fillText(t, x, y); };
-  // group names only for real groups; a single idea already shows its own text
-  o.textAlign = 'center';
-  for (const c of clusters) if (c.big) {
-    o.globalAlpha = sel && !c.members.includes(sel) ? .35 : .85;
-    o.fillStyle = '#141414'; o.font = '800 20px Pretendard,"Malgun Gothic",sans-serif'; halo(kr(c.big), c.x, c.y + c.R + 26);
-    o.fillStyle = '#6d6d69'; o.font = '500 11px Pretendard,"Malgun Gothic",sans-serif'; halo(c.members.length + '개 · 의미가 가까운 생각', c.x, c.y + c.R + 42);
-  }
-  o.globalAlpha = 1;
-  // suggestions: faint dashes between close ideas you haven't connected
-  o.lineWidth = 1 / z; o.setLineDash([4 / z, 5 / z]);
-  for (const s of sugg) {
-    const hot = hoverHit?.s === s, near = sel === s.i || sel === s.j;
-    o.strokeStyle = `rgba(20,20,20,${hot ? .8 : near ? .4 : .14})`; o.lineWidth = (hot ? 2 : 1) / z;
-    o.beginPath(); o.moveTo(s.i._x, s.i._y); o.lineTo(s.j._x, s.j._y); o.stroke();
-  }
-  o.setLineDash([]);
-  // your connections: solid curves
-  for (const l of links) {
-    const a = byId(l.a), b = byId(l.b); if (!a || !b) continue;
-    const hot = hoverHit?.l === l;
-    if (hot) o.setLineDash([3 / z, 3 / z]);
-    o.strokeStyle = hot ? 'rgba(20,20,20,.45)' : 'rgba(20,20,20,.75)'; o.lineWidth = 1.4 / z;
-    const dx = (b._x - a._x) * .5;
-    o.beginPath(); o.moveTo(a._x, a._y); o.bezierCurveTo(a._x + dx, a._y, b._x - dx, b._y, b._x, b._y); o.stroke();
-    o.setLineDash([]);
-  }
-  if (linkDrag) {
-    const [hx, hy] = handlePos(linkDrag.from); o.setLineDash([4 / z, 4 / z]); o.strokeStyle = '#141414'; o.lineWidth = 1.4 / z;
-    o.beginPath(); o.moveTo(hx, hy); o.lineTo(mouse.wx, mouse.wy); o.stroke(); o.setLineDash([]);
-  }
-  const target = linkDrag && nodeAt(mouse.wx, mouse.wy);
-  o.textAlign = 'left';
-  for (const m of ideas) {
-    const L = lay(m), x = m._x - L.w / 2, y = m._y - L.h / 2, isSel = sel === m;
-    o.beginPath(); o.roundRect(x, y, L.w, L.h, 8);
-    o.fillStyle = isSel ? '#141414' : 'rgba(250,250,248,.94)'; o.fill();
-    o.strokeStyle = hoverN === m || target === m ? '#141414' : 'rgba(20,20,20,.18)'; o.lineWidth = (target === m ? 2 : 1) / z; o.stroke();
-    if (editing?.m === m) continue;
-    o.fillStyle = isSel ? '#efefee' : '#141414'; o.font = NODE_FONT;
-    L.lines.forEach((t, k) => o.fillText(t, x + PADX, y + PADY + 15 + k * LH));
-    if (m.status === 'loading') { o.globalAlpha = .5 + .5 * Math.sin(time * 6); o.beginPath(); o.arc(x + L.w - 7, y + 7, 2.5, 0, 6.283); o.fill(); o.globalAlpha = 1; }
-    else if (m.w && seedsOn && !isSel) { o.strokeStyle = 'rgba(20,20,20,.45)'; o.lineWidth = 1 / z; o.beginPath(); o.arc(x + L.w - 7, y + 7, 2.5, 0, 6.283); o.stroke(); } // hollow dot = has seeds
-  }
-  // connect handle on the hovered / selected idea
-  const hm = !editing && !down?.moved && (hoverN || sel);
-  if (hm && ideas.includes(hm)) {
-    const [hx, hy] = handlePos(hm), hot = hoverHit?.type === 'handle';
-    o.beginPath(); o.arc(hx, hy, (hot ? 6.5 : 5) / Math.min(1, z), 0, 6.283); o.fillStyle = hot ? '#141414' : '#fafaf8'; o.fill();
-    o.strokeStyle = '#141414'; o.lineWidth = 1.2 / z; o.stroke();
-  }
-  // seeds under the selected idea
-  seedHits = [];
-  const seeds = !editing && !down?.moved ? seedsOf(sel) : [];
-  if (seeds.length) {
-    const L = lay(sel), x0 = sel._x - L.w / 2; let x = x0, y = sel._y + L.h / 2 + 10;
-    o.font = '500 12px Pretendard,"Malgun Gothic",sans-serif';
-    for (const s of seeds) {
-      const w = o.measureText(s.label).width + 18;
-      if (x > x0 && x + w > x0 + 420) { x = x0; y += 30; }
-      const hot = hoverHit?.seed === s;
-      o.beginPath(); o.roundRect(x, y, w, 24, 12);
-      o.fillStyle = hot && s.kind !== 'wait' ? '#141414' : 'rgba(250,250,248,.97)'; o.fill();
-      o.setLineDash(s.kind === 'more' || s.kind === 'wait' ? [3 / z, 3 / z] : []);
-      o.strokeStyle = s.kind === 'q' ? '#141414' : 'rgba(20,20,20,.3)'; o.lineWidth = 1 / z; if (s.kind !== 'src') o.stroke(); o.setLineDash([]);
-      o.fillStyle = hot && s.kind !== 'wait' ? '#efefee' : s.kind === 'q' || s.kind === 'shared' ? '#141414' : '#6d6d69';
-      o.fillText(s.label, x + 9, y + 16);
-      seedHits.push({x, y, w, h: 24, s}); x += w + 6;
+  o.lineJoin = 'round'; o.lineCap = 'round'; o.textBaseline = 'alphabetic';
+  const halo = (t, x, y, w = 4) => { if (!w) return o.fillText(t, x, y); o.save(); o.strokeStyle = '#efefee'; o.lineWidth = w; o.strokeText(t, x, y); o.restore(); o.fillText(t, x, y); }; // keeps text legible over dots
+
+  // ---------- overview: cluster names and idea cores (screen space for crisp text) ----------
+  if (rv < .98) {
+    const ov1 = 1 - rv;
+    for (const c of clusters) {
+      const [cx, cy] = S2(c.x, c.y + c.R + 16);
+      o.font = '600 11.5px ' + PF; o.textAlign = 'center'; o.fillStyle = c.color;
+      o.globalAlpha = ov1 * (hoverC && hoverC !== c ? .45 : .95);
+      if (c.big) {   // merged: one big keyword names the group
+        o.font = '800 26px ' + PF; halo(kr(c.big), cx, cy + 16);
+        o.font = '500 11px ' + PF; o.fillStyle = '#6d6d69';
+        halo(c.members.length + '개 조각' + (c.kw[1] ? ' · ' + kr(c.kw[1]) : ''), cx, cy + 34);
+      } else halo(kr(c.label), cx, cy + 4);
+      const showNames = c.members.length > 1 || hoverC === c || cam.z > 1.4;
+      for (const m of c.members) {
+        let [ax, ay] = grab === m ? [mouse.x, mouse.y] : S2(...anchor(c, m)); const hot = hoverI === m;
+        if (hot && !grab) { ax += (mouse.x - ax) * .35; ay += (mouse.y - ay) * .35; }   // the core leans toward the cursor
+        const pulse = m.status === 'loading' ? 2 + Math.sin(time * 6) * 1.5 : 0;
+        o.globalAlpha = ov1; o.fillStyle = '#141414';
+        o.beginPath(); o.arc(ax, ay, (hot ? 4.5 : 2.6) + pulse, 0, 6.283); o.fill();
+        if (hot) { o.strokeStyle = c.color; o.lineWidth = 1; o.beginPath(); o.arc(ax, ay, 10, 0, 6.283); o.stroke(); }
+        if (showNames || hot) {
+          o.font = (hot ? '600 ' : '500 ') + '12.5px ' + PF; o.textAlign = 'left';
+          o.globalAlpha = ov1 * (hot ? 1 : .8); o.fillStyle = '#141414'; halo(m.text, ax + 9, ay + 4);
+          const nb = treeOf(m).length - 1;
+          if (nb) { const tw = o.measureText(m.text).width; o.font = '500 11px ' + PF; o.fillStyle = '#8a8a86'; halo('· ' + nb, ax + 14 + tw, ay + 4); }
+        }
+      }
     }
+    o.globalAlpha = 1;
   }
-  // what a click on a line will do
-  o.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const hint = down ? null : hoverHit?.type === 'link' ? '클릭 = 연결 끊기' : hoverHit?.type === 'sugg' ? '클릭 = 이 둘 연결하기' : hoverHit?.type === 'seed' && hoverHit.seed.kind !== 'wait' && hoverHit.seed.kind !== 'src' ? '클릭 = 가지로 키우기' : null;
-  if (hint) { o.font = '600 12px Pretendard,"Malgun Gothic",sans-serif'; o.fillStyle = '#141414'; halo(hint, mouse.x + 14, mouse.y + 26); }
+
+  // ---------- room: the mind maps ----------
+  ghostHits = [];
+  if (room && rv > .02) {
+    const z = rc.z;
+    o.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W/2 - rc.x * z), DPR * (H/2 - rc.y * z));
+    o.globalAlpha = Math.min(1, rv * 1.3);
+    const ns = roomNodes().filter(n => n.x != null);
+    const curve = (a, b, dash) => {
+      const dx = Math.max(24, (b[0] - a[0]) * .5);
+      o.setLineDash(dash ? [3 / z, 4 / z] : []);
+      o.beginPath(); o.moveTo(...a); o.bezierCurveTo(a[0] + dx, a[1], b[0] - dx, b[1], ...b); o.stroke(); o.setLineDash([]);
+    };
+    // branches
+    for (const n of ns) if (n.parent) {
+      const p = byId(n.parent); if (!p || p.x == null) continue;
+      o.strokeStyle = 'rgba(20,20,20,.5)'; o.lineWidth = (isRoot(p) ? 1.6 : 1.1);
+      curve(outPt(p), inPt(n));
+    }
+    // ghost branches from Wikipedia
+    const seeds = !editing && !down?.moved ? seedsOf(sel) : [];
+    if (seeds.length) {
+      const L = lay(sel), ks = kids(sel).filter(k => k.x != null && k.text), from = outPt(sel);
+      let gy = ks.length ? Math.max(...ks.map(k => k._y + lay(k).h / 2)) + 30 : sel._y;
+      const gx = sel._x + L.w + (isRoot(sel) ? 60 : 44);
+      o.font = '500 13px ' + PF; o.textAlign = 'left';
+      for (const s of seeds) {
+        const hot = hoverHit?.seed === s;
+        if (s.kind === 'src') {   // the source closes the column, quietly
+          o.font = '500 11px ' + PF; o.fillStyle = hot ? '#141414' : '#8a8a86';
+          const w = o.measureText(s.label).width, sy = gy - 4;
+          halo(s.label, gx, sy + 4, 3); ghostHits.push({x: gx - 4, y: sy - 9, w: w + 8, h: 18, s}); o.font = '500 13px ' + PF; continue;
+        }
+        const label = s.kind === 'wait' ? s.label : '+ ' + s.label, w = o.measureText(label).width;
+        for (let k = 0; k < 20 && !clearR(gx, gy, null, w); k++) gy += 30;     // never write over another idea
+        o.strokeStyle = hot ? 'rgba(20,20,20,.7)' : 'rgba(20,20,20,.25)'; o.lineWidth = 1;
+        curve(from, [gx - 3, gy + 10], true);
+        o.setLineDash([3 / z, 4 / z]); o.beginPath(); o.moveTo(gx - 3, gy + 10); o.lineTo(gx + w + 3, gy + 10); o.stroke(); o.setLineDash([]);
+        o.fillStyle = hot ? '#141414' : s.kind === 'q' ? '#5e5e5a' : '#8a8a86';
+        halo(label, gx, gy + 4.5, 3);
+        ghostHits.push({x: gx - 6, y: gy - 12, w: w + 12, h: 26, s}); gy += 30;
+      }
+    }
+    // nodes
+    o.textAlign = 'left';
+    for (const n of ns) {
+      const L = lay(n), top = n._y - L.h / 2, isSel = sel === n, hov = hoverHit?.m === n, root = isRoot(n);
+      if (isSel || dropT === n) {
+        o.save(); o.shadowColor = 'rgba(0,0,0,.10)'; o.shadowBlur = 18; o.shadowOffsetY = 4;
+        o.fillStyle = dropT === n ? 'rgba(20,20,20,.10)' : '#fafaf8';
+        o.beginPath(); o.roundRect(n._x - 9, top - 7, L.w + 18, L.h + (root ? 14 : 19), 9); o.fill(); o.restore();
+      } else if (hov) { o.fillStyle = 'rgba(250,250,248,.6)'; o.beginPath(); o.roundRect(n._x - 9, top - 7, L.w + 18, L.h + (root ? 14 : 19), 9); o.fill(); }
+      if (root) {
+        o.fillStyle = '#141414'; o.beginPath(); o.arc(n._x + 5, n._y, 4.5, 0, 6.283); o.fill();
+        if (n.status === 'loading') { o.strokeStyle = '#141414'; o.lineWidth = 1; o.globalAlpha *= .5 + .5 * Math.sin(time * 6); o.beginPath(); o.arc(n._x + 5, n._y, 7.5, 0, 6.283); o.stroke(); o.globalAlpha = Math.min(1, rv * 1.3); }
+      } else {
+        o.strokeStyle = isSel ? '#141414' : 'rgba(20,20,20,.5)'; o.lineWidth = isSel ? 2 : 1.1;
+        o.beginPath(); o.moveTo(n._x - 3, top + L.h + 4); o.lineTo(n._x + L.w + 3, top + L.h + 4); o.stroke();
+        if (n.status === 'loading') { o.fillStyle = '#141414'; o.globalAlpha *= .5 + .5 * Math.sin(time * 6); o.beginPath(); o.arc(n._x + L.w + 9, top + L.h + 4, 2, 0, 6.283); o.fill(); o.globalAlpha = Math.min(1, rv * 1.3); }
+      }
+      if (editing?.m === n) continue;
+      o.font = L.font; o.fillStyle = L.st.c;
+      L.lines.forEach((ln, k) => halo(ln, n._x + L.pad, top + (k + 1) * L.st.lh - L.st.lh * .27, isSel || dropT === n ? 0 : 5));
+    }
+    o.globalAlpha = 1;
+  }
   if (editing) placeEd();
   requestAnimationFrame(frame);
 }
 
 // ---------- interaction ----------
 const overTrash = () => { const r = $('#trash').getBoundingClientRect(); return Math.hypot(mouse.x - r.x - r.width / 2, mouse.y - r.y - r.height / 2) < 60; };
-function select(m){ sel = m; if (m?.w) { koreanize(m); fetchTensions(m); } }
+function select(m){
+  sel = m;
+  if (m?.status === 'idle') { m.status = 'loading'; enqueue(m); }      // a branch looks itself up once you pick it
+  if (m?.w) { koreanize(m); fetchTensions(m); }
+}
+function nodeAtR(wx, wy, skip){
+  const ns = roomNodes();
+  for (let k = ns.length - 1; k >= 0; k--) { const n = ns[k], L = lay(n); if (n.x == null || skip?.has(n)) continue;
+    if (wx > n._x - 9 && wx < n._x + L.w + 9 && wy > n._y - L.h / 2 - 7 && wy < n._y + L.h / 2 + (isRoot(n) ? 7 : 12)) return n; }
+  return null;
+}
+function hitR(wx, wy){
+  for (const h of ghostHits) if (wx > h.x && wx < h.x + h.w && wy > h.y && wy < h.y + h.h) return {type: 'seed', seed: h.s};
+  const m = nodeAtR(wx, wy); return m ? {type: 'node', m} : null;
+}
+function overviewHover(e){
+  hoverI = null; hoverC = null; let snap = 26 / cam.z;
+  for (const c of clusters) {
+    for (const m of c.members) { const [ax, ay] = anchor(c, m), d = Math.hypot(ax - mouse.wx, ay - mouse.wy); if (d < snap) { snap = d; hoverI = m; } }
+    if (Math.hypot(c.x - mouse.wx, c.y - mouse.wy) < c.R) hoverC = c;
+  }
+  if (hoverI) hoverC = hoverI._c;
+  ov.className = hoverC ? 'point' : '';
+  const tip = $('#tip');
+  if (hoverI) {
+    const nb = treeOf(hoverI).length - 1;
+    tip.innerHTML = `<b>${esc(hoverI.text)}</b><span>${nb ? `가지 ${nb}개 · ` : ''}클릭하면 이 군집 안으로</span>`;
+    tip.style.left = Math.min(e.clientX + 16, W - 300) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; tip.classList.add('on');
+  } else tip.classList.remove('on');
+}
 ov.addEventListener('pointerdown', e => {
   if (editing) commitEdit();
   mouse.x = e.clientX; mouse.y = e.clientY; [mouse.wx, mouse.wy] = toWorld(e.clientX, e.clientY);
-  const hit = hitTest(mouse.wx, mouse.wy), m = hit?.type === 'node' ? hit.m : null;
-  down = {x: e.clientX, y: e.clientY, cx: tcam.x, cy: tcam.y, moved: false, hit, ox: m ? m.x - mouse.wx : 0, oy: m ? m.y - mouse.wy : 0};
+  if (room) {
+    const [wx, wy] = toRoom(e.clientX, e.clientY), hit = hitR(wx, wy), m = hit?.type === 'node' ? hit.m : null;
+    down = {x: e.clientX, y: e.clientY, cx: trc.x, cy: trc.y, moved: false, hit, lx: wx, ly: wy};
+  } else down = {x: e.clientX, y: e.clientY, cx: tcam.x, cy: tcam.y, moved: false, item: hoverI};
   ov.setPointerCapture(e.pointerId);
 });
 ov.addEventListener('pointermove', e => {
   mouse.x = e.clientX; mouse.y = e.clientY; [mouse.wx, mouse.wy] = toWorld(e.clientX, e.clientY);
+  if (room) {
+    const [wx, wy] = toRoom(e.clientX, e.clientY);
+    if (down) {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) down.moved = true;
+      if (!down.moved) return;
+      if (down.hit?.type === 'node') {         // a node carries its whole branch along
+        const tree = treeOf(down.hit.m), dx = wx - down.lx, dy = wy - down.ly;
+        for (const n of tree) { n.x += dx; n.y += dy; n._x = n.x; n._y = n.y; }
+        down.lx = wx; down.ly = wy;
+        dropT = nodeAtR(wx, wy, new Set(tree));
+        document.body.classList.add('dragging'); $('#trash').classList.toggle('hot', overTrash());
+      } else if (down.hit?.type !== 'seed') {
+        trc.x = rc.x = down.cx - (e.clientX - down.x) / rc.z; trc.y = rc.y = down.cy - (e.clientY - down.y) / rc.z; ov.className = 'drag';
+      }
+      return;
+    }
+    hoverHit = hitR(wx, wy);
+    ov.className = !hoverHit ? '' : hoverHit.type === 'node' ? 'move' : 'point';
+    return;
+  }
   if (down) {
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
     if (Math.hypot(dx, dy) > 4) down.moved = true;
-    if (!down.moved) return;
-    const h = down.hit;
-    if (h?.type === 'node') {
-      const m = h.m; m.x = m._x = mouse.wx + down.ox; m.y = m._y = mouse.wy + down.oy; m.auto = false;
-      document.body.classList.add('dragging'); $('#trash').classList.toggle('hot', overTrash());
-    } else if (h?.type === 'handle') linkDrag = {from: h.m};
-    else if (h?.type !== 'seed') { tcam.x = cam.x = down.cx - dx / cam.z; tcam.y = cam.y = down.cy - dy / cam.z; ov.className = 'drag'; }
+    if (down.moved && down.item) { grab = down.item; document.body.classList.add('dragging'); $('#trash').classList.toggle('hot', overTrash()); $('#tip').classList.remove('on'); }
+    else if (down.moved) { tcam.x = cam.x = down.cx - dx / cam.z; tcam.y = cam.y = down.cy - dy / cam.z; ov.className = 'drag'; }
     return;
   }
-  hoverHit = hitTest(mouse.wx, mouse.wy);
-  if (hoverHit?.type === 'node') hoverN = hoverHit.m; else if (hoverHit?.type !== 'handle') hoverN = null;
-  ov.className = !hoverHit ? '' : hoverHit.type === 'node' ? 'move' : 'point';
+  overviewHover(e);
 });
-ov.addEventListener('pointerleave', () => { if (!down) { mouse.wx = mouse.wy = -1e4; hoverHit = hoverN = null; } });
+ov.addEventListener('pointerleave', () => { if (!down) { mouse.wx = mouse.wy = -1e4; hoverC = hoverI = hoverHit = null; $('#tip').classList.remove('on'); } });
 ov.addEventListener('pointerup', () => {
   getTranslator()?.catch(() => {});
-  const h = down?.hit;
-  if (down && !down.moved) {
-    if (!h) select(null);
-    else if (h.type === 'node' || h.type === 'handle') select(h.m);
-    else if (h.type === 'seed') useSeed(h.seed);
-    else if (h.type === 'link') unlink(h.l);
-    else if (h.type === 'sugg') link(h.s.i, h.s.j, true);
-  } else if (down) {
-    if (h?.type === 'node') { if (overTrash()) removeIdea(h.m.id); else save(); }
-    if (linkDrag) {
-      const from = linkDrag.from, t = nodeAt(mouse.wx, mouse.wy);
-      if (t && t !== from) toggleLink(from, t);
-      else if (!t) { const m = makeIdea('', mouse.wx + 50, mouse.wy); links.push({a: from.id, b: m.id}); save(); recluster(); select(m); startEdit(m, true); }
+  if (room && down) {
+    const h = down.hit;
+    if (!down.moved) {
+      if (!h) select(null); else if (h.type === 'node') select(h.m); else useSeed(h.seed);
+    } else if (h?.type === 'node') {
+      if (overTrash()) removeIdea(h.m.id); else if (dropT) reparent(h.m, dropT); else save();
     }
+  } else if (down) {
+    if (!down.moved) { $('#tip').classList.remove('on'); const c = hoverI?._c || hoverC; if (c) enterRoom(c); }
+    if (grab && overTrash()) removeIdea(grab.id);
   }
-  linkDrag = null; down = null; document.body.classList.remove('dragging'); $('#trash').classList.remove('hot'); ov.className = '';
+  grab = null; dropT = null; down = null; document.body.classList.remove('dragging'); $('#trash').classList.remove('hot'); ov.className = '';
 });
 ov.addEventListener('dblclick', e => {
-  const [wx, wy] = toWorld(e.clientX, e.clientY), h = hitTest(wx, wy);
+  if (!room) return;
+  const [wx, wy] = toRoom(e.clientX, e.clientY), h = hitR(wx, wy);
   if (h?.type === 'node') { select(h.m); startEdit(h.m); }
-  else if (!h) { const m = makeIdea('', wx, wy); recluster(); select(m); startEdit(m, true); }
+  else if (!h) { const m = makeIdea('', wx, wy, {home: room.c.rep.id}); m._room = room; recluster(); select(m); startEdit(m, true); }
 });
-cv.addEventListener('contextmenu', e => e.preventDefault());
 ov.addEventListener('wheel', e => {
   e.preventDefault();
+  if (room) {
+    if (e.deltaY > 0 && rc.z <= .32) return exitRoom();          // pull back far enough and you're out of the cloud
+    const [wx, wy] = toRoom(e.clientX, e.clientY), z = Math.min(2.5, Math.max(.3, rc.z * Math.exp(-e.deltaY * .0015)));
+    rc.z = trc.z = z; rc.x = trc.x = wx - (e.clientX - W/2) / z; rc.y = trc.y = wy - (e.clientY - H/2) / z;
+    return;
+  }
   const [wx, wy] = toWorld(e.clientX, e.clientY), z = Math.min(4, Math.max(.25, cam.z * Math.exp(-e.deltaY * .0015)));
   cam.z = tcam.z = z; cam.x = tcam.x = wx - (e.clientX - W/2) / z; cam.y = tcam.y = wy - (e.clientY - H/2) / z;
 }, {passive: false});
+$('#back').onclick = exitRoom;
 
-function useSeed(s){
-  if (s.kind === 'wait') return;
-  if (s.kind === 'src') return void open(s.url, '_blank', 'noopener');
-  createChild(s.m, s.text);
-}
-function link(a, b, fromSugg){
-  const l = {a: a.id, b: b.id}; links.push(l); save(); recluster();
-  if (fromSugg) toast('제안대로 연결했어요', () => { links = links.filter(x => x !== l); save(); recluster(); });
-}
-function unlink(l){
-  links = links.filter(x => x !== l); save(); recluster();
-  toast('연결을 끊었어요', () => { links.push(l); save(); recluster(); });
-}
-function toggleLink(a, b){
-  const l = links.find(l => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id));
-  l ? unlink(l) : link(a, b);
-}
-
-// keyboard: mind-map habits (Tab = branch, Enter = sibling)
+// keyboard: mind-map habits inside a room (Tab = branch, Enter = sibling)
 addEventListener('keydown', e => {
-  if (e.target !== document.body) return;
-  if (e.key === 'Escape') return select(null);
-  if (!sel) return;
-  if (e.key === 'Tab') { e.preventDefault(); const m = createChild(sel); select(m); startEdit(m, true); }
+  if (e.target !== document.body && e.target !== $('#back')) return;
+  if (e.key === 'Escape') return sel ? select(null) : exitRoom();
+  if (!room || !sel) return;
+  if (e.key === 'Tab' && e.shiftKey) { e.preventDefault(); promote(sel); }
+  else if (e.key === 'Tab') { e.preventDefault(); const m = createChild(sel); select(m); startEdit(m, true); }
   else if (e.key === 'Enter') { e.preventDefault(); const m = createSibling(sel); select(m); startEdit(m, true); }
   else if (e.key === 'F2' || e.key === ' ') { e.preventDefault(); startEdit(sel); }
   else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeIdea(sel.id); }
 });
 
-// inline editor, laid over the node
+// inline editor, laid over the node in its own type
 const ed = $('#ed'); let editing = null;
 function startEdit(m, isNew = false){
   editing = {m, isNew, orig: m.text}; ed.value = m.text; ed.classList.add('on'); placeEd(); ed.focus(); ed.select();
 }
 function placeEd(){
-  const m = editing.m, L = lay(m), w = Math.max(L.w, 200), [sx, sy] = S2(m._x - L.w / 2, m._y - L.h / 2), z = cam.z;
-  Object.assign(ed.style, {left: sx + 'px', top: sy + 'px', width: w * z + 'px', fontSize: 14 * z + 'px', lineHeight: LH * z + 'px', padding: `${(PADY - 1.5) * z}px ${(PADX - 1.5) * z}px`});
-  ed.style.height = 'auto'; ed.style.height = ed.scrollHeight + 3 + 'px';
+  const m = editing.m, L = lay(m), z = rc.z, [sx, sy] = S2R(m._x + L.pad - 6, m._y - L.h / 2 - 4);
+  const [weight, size] = L.st.f.split(' ');
+  Object.assign(ed.style, {left: sx + 'px', top: sy + 'px', width: Math.max(L.tw + 30, 180) * z + 'px', fontSize: parseFloat(size) * z + 'px',
+    fontWeight: weight, lineHeight: L.st.lh * z + 'px', padding: `${4 * z}px ${6 * z}px`});
+  ed.style.height = 'auto'; ed.style.height = ed.scrollHeight + 'px';
 }
 function commitEdit(){
   if (!editing) return;
@@ -741,7 +913,8 @@ function commitEdit(){
   const v = ed.value.trim();
   if (!ideas.includes(m)) return;
   if (!v) return isNew ? dropIdea(m) : removeIdea(m.id);
-  if (v !== orig) setText(m, v);
+  if (v !== orig) { setText(m, v); if (room) arrange(); }
+  updateCrumb();
 }
 ed.addEventListener('keydown', e => {
   e.stopPropagation();
@@ -760,16 +933,16 @@ function toast(msg, undo){
 }
 $('#undo').onclick = () => { undoFn?.(); undoFn = null; $('#toast').classList.remove('on'); };
 function dropIdea(m){            // an empty new node you never wrote in: gone without a toast
-  ideas = ideas.filter(i => i !== m); links = links.filter(l => l.a !== m.id && l.b !== m.id);
-  if (sel === m) select(null); save(); recluster();
+  ideas = ideas.filter(i => i !== m); if (sel === m) select(null); save(); recluster();
 }
 function removeIdea(id){
-  const at = ideas.findIndex(i => i.id === id); if (at < 0) return;
-  const [m] = ideas.splice(at, 1), gone = links.filter(l => l.a === id || l.b === id);
-  links = links.filter(l => !gone.includes(l));
-  if (sel === m) select(null);
-  save(); recluster();
-  toast(`'${clip(m.text, 20)}' 버림`, () => { ideas.splice(at, 0, m); links.push(...gone); save(); recluster(); });
+  const m = byId(id); if (!m) return;
+  const gone = treeOf(m), set = new Set(gone);
+  ideas = ideas.filter(i => !set.has(i));
+  if (set.has(sel)) select(null);
+  save(); recluster(); updateCrumb();
+  const extra = gone.length > 1 ? ` (가지 ${gone.length - 1}개 포함)` : '';
+  toast(`'${clip(m.text, 18)}' 버림${extra}`, () => { ideas.push(...gone); save(); recluster(); updateCrumb(); });
 }
 
 $('#in').addEventListener('keydown', e => {
@@ -786,29 +959,22 @@ setSeedsLabel();
 seedsBtn.onclick = () => { seedsOn = !seedsOn; setSeedsLabel(); save(); };
 $('#seed').onclick = () => ['도시 비둘기', '까마귀 지능', '철새 이동', '지하 납골당', '버려진 놀이공원', '폐역', '점균류', '균사체 네트워크',
   '개미 군집', '등대', '빛 공해', '소금 사막'].forEach(addIdea);
-$('#reset').onclick = () => { if (confirm('모든 생각과 연결을 지울까요? 되돌릴 수 없습니다.')) { ideas = []; links = []; queue.length = 0; select(null); save(); recluster(); } };
+$('#reset').onclick = () => { if (confirm('모든 생각과 마인드맵을 지울까요? 되돌릴 수 없습니다.')) { exitRoom(); ideas = []; queue.length = 0; select(null); save(); recluster(); } };
 
 // ---------- boot ----------
 ideas = ideas.filter(i => i.text);   // a blank node left behind by a tab closed mid-edit
-const old = ideas.filter(i => i.x == null);
-for (const i of ideas) { i.x ??= 0; i.y ??= 0; i._x = i.x; i._y = i.y; }
-links = links.filter(l => byId(l.a) && byId(l.b));
-recluster();
-if (old.length) {   // saves from the cloud-only version had no positions: each group becomes a column on a grid
-  const per = Math.ceil(Math.sqrt(clusters.length)), rows = Math.ceil(clusters.length / per);
-  clusters.forEach((c, k) => {
-    const gx = (k % per - (per - 1) / 2) * 560, gy = (Math.floor(k / per) - (rows - 1) / 2) * 360;
-    c.members.forEach((m, n) => { if (old.includes(m)) { m.x = m._x = gx; m.y = m._y = gy + (n - (c.members.length - 1) / 2) * 52; } });
-  });
-  for (const m of old) {   // keywords you wrote on a fragment become its branches
-    const notes = m.notes || [];
-    notes.forEach((t, k) => { const c = makeIdea(t, m.x + 250, m.y + (k - (notes.length - 1) / 2) * 52); links.push({a: m.id, b: c.id}); });
-    delete m.notes; m.auto = false;
-  }
+// the free-canvas version stored connections as links: the first link into an idea becomes its parent
+for (const l of links) {
+  const a = byId(l.a), b = byId(l.b); if (!a || !b || b.parent) continue;
+  let p = a, loop = false; for (let k = 0; p && k < 99; k++) { if (p === b) { loop = true; break; } p = p.parent && byId(p.parent); }
+  if (!loop) b.parent = a.id;
 }
-for (const i of ideas) if (!i._p) spawn(i, i.x, i.y);
-recluster(); save();
-if (ideas.length) { cam.x = tcam.x = ideas.reduce((s, i) => s + i.x, 0) / ideas.length; cam.y = tcam.y = ideas.reduce((s, i) => s + i.y, 0) / ideas.length; }
+links = [];
+for (const i of ideas) { if (i.parent && !byId(i.parent)) delete i.parent; delete i.auto; if (i.parent && i.status === 'loading') i.status = 'idle'; }
+// the first version kept keywords on a fragment: they become its branches
+for (const m of [...ideas]) { (m.notes || []).forEach(t => makeIdea(t, null, null, {parent: m.id})); delete m.notes; }
+for (const i of ideas) if (isRoot(i) && !i._p) spawn(i, (i.cx ?? 0) + (Math.random() - .5) * 600, (i.cy ?? 0) + (Math.random() - .5) * 400);
+recluster(); save(); setHint();
 ideas.filter(i => i.status === 'loading').forEach(enqueue);
 ideas.forEach(koreanize);   // older English entries get their Korean article / translation
 requestAnimationFrame(frame);
