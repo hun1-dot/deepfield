@@ -28,7 +28,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 .node{position:absolute;width:0;height:0;cursor:pointer;user-select:none}
 .node .hit{position:absolute;left:calc(-1 * var(--r));top:calc(-1 * var(--r));width:calc(2 * var(--r));height:calc(2 * var(--r));border-radius:50%}
 .node .lab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2px;white-space:nowrap}
-.node span{font-size:15px;font-weight:600;padding:1px 5px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff;transition:font-size .3s}
+.node span{font-size:15px;font-weight:600;padding:1px 7px;border-radius:5px;background:rgba(255,255,255,.86);text-shadow:0 0 2px #fff;transition:font-size .3s,background .3s}
 .node.root span{font-size:20px;font-weight:800}
 .node small{position:absolute;left:50%;top:-15px;transform:translateX(-50%);font-size:11px;color:var(--dim)}
 .node.sel span{font-size:19px;font-weight:800}
