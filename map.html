@@ -17,6 +17,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 #brand{position:fixed;left:28px;top:24px;z-index:3}
 #brand b{font-size:13px;letter-spacing:.32em}
 #brand a{color:var(--dim);font-size:12px;margin-left:10px}
+#note{color:var(--dim);font-size:11px;margin-top:6px;max-width:min(320px,calc(100vw - 56px));line-height:1.5}
 #tools{position:fixed;right:28px;top:22px;display:flex;gap:8px;z-index:3}
 #path{position:fixed;left:50%;top:22px;transform:translateX(-50%);max-width:calc(100vw - 520px);display:flex;gap:8px;align-items:center;z-index:3;white-space:nowrap;overflow:hidden}
 #path span{font-weight:600}#path i{font-style:normal;color:var(--dim)}
@@ -72,7 +73,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
-<div id="brand"><b>DEEPFIELD MAP</b><a href="./">← 점 구름</a></div>
+<div id="brand"><b>DEEPFIELD MAP</b><a href="./">← 점 구름</a><p id="note">입력한 단어는 위키백과와 외부 텍스트 생성 서비스(Pollinations)로 전송돼요 · 민감한 내용은 넣지 마세요</p></div>
 <div id="path" aria-live="polite"></div>
 <div id="tools"><button id="tidy">정렬</button><button id="copy">글로 복사</button><button id="reset">새로 시작</button></div>
 <div id="empty"><div>가운데에 둘 단어 하나를 아래에 써보세요.<em>관련 단어가 파편으로 떠오르면 마음에 드는 것만 골라 붙입니다 · 가지는 최대 3개</em></div></div>
@@ -81,7 +82,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 <div id="bar">
   <div id="lenses" role="group" aria-label="관점"></div>
   <input id="in" aria-label="새 가지 입력" autocomplete="off">
-  <p id="hint" class="cap">Enter = 가지 추가 · 파편: ○ 문서 속 단어 · ● 다른 곳 · ◌ 질문(누르고 직접 쓰기) · 더블클릭 = 고치기 · 단어 드래그 = 옮기기 · 빈 곳 드래그 = 화면 이동 · 휠 = 확대</p>
+  <p id="hint" class="cap">Enter = 가지 추가 · 파편: ○ 연관 단어 · ● 다른 곳 · ◌ 질문(누르고 직접 쓰기) · 더블클릭 = 고치기 · 단어 드래그 = 옮기기 · 빈 곳 드래그 = 화면 이동 · 휠 = 확대</p>
 </div>
 <div id="toast" role="status"></div>
 <script>
@@ -223,27 +224,55 @@ function sideHits(term, title){
 // jump questions: move the word to another place, time, person or scale
 const ASKS = ['자연에서는 어떻게?', '100년 전엔?', '아이가 쓴다면?', '노인이 쓴다면?', '반대로 하면?', '아예 없앤다면?', '다른 나라에선?',
   '동물이라면?', '의식처럼 만들면?', '소리로 바꾸면?', '공공장소라면?', '여럿이 함께라면?', '가장 짜증 나는 순간은?', '몰래 하는 사람은?', '1000배 크다면?', '손바닥만 하다면?'];
+// associations: concrete things, habits, scenes and people around the word, in the context of its path
+// (free keyless text service; works for abstract phrases that Wikipedia can't take)
+const genCache = {};
+function parseGen(text){
+  const seen = new Set();
+  return String(text).split(/---|\*\*Sponsor/i)[0].split(/[,，、\n]/).map(t => t.replace(/^[\s\d.)\-*•"'“”]+|["'“”.\s]+$/g, '').trim())
+    .filter(t => t.length >= 1 && t.length <= 14 && !/https?:|www\.|pollinations|광고|후원|sponsor/i.test(t) && !seen.has(t) && seen.add(t));
+}
+console.assert(parseGen('1. 손글씨, 종이 지도\n"전화번호부"\n---\n광고 https://x.io').join() === '손글씨,종이 지도,전화번호부', 'parseGen self-check');
+function genWords(n){
+  const path = pathOf(n).map(x => x.text), key = path.join('>');
+  const prompt = `제품 디자인 아이디어 발상용 연상 단어. 맥락: ${path.join(' → ')}. 마지막 "${n.text}"에서 떠오르는 손에 잡히는 물건, 습관, 장면, 사람, 상황을 한국어 단어로 8개. 뻔한 것 4개와 의외이거나 정반대인 것 4개를 섞어서. 각 2~8글자. 설명이나 번호 없이 쉼표로만 구분.`;
+  return genCache[key] ||= Promise.race([
+    fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?private=true').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }),
+    new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))
+  ]).then(parseGen).catch(e => { delete genCache[key]; console.warn('gen', e); return []; });
+}
+
 let fragTok = 0;
+const ORDER = { gen: 0, word: 1, side: 2, ask: 3 };
 async function showFrags(n){
   clearFrags(); if (!n) return; fragFor = n.id; const tok = ++fragTok;
+  const genP = genWords(n);   // slowest source: start first, its fragments join when they arrive
   const info = await lookup(n.text), side = await sideHits(n.text, info.lang === 'ko' ? info.title : null); if (tok !== fragTok) return;
   const used = new Set(st.nodes.map(x => x.text));
   const pool = info.words.slice(0, 40).filter(w => !used.has(w));
-  const words = []; while (pool.length && words.length < 6) words.push(...pool.splice(Math.floor(Math.random() ** 1.6 * Math.min(pool.length, 24)), 1)); // favour early (lead-section) links
-  const sides = side.filter(w => !used.has(w) && !words.includes(w) && w !== info.title).slice(0, words.length ? 3 : 7);
-  const asks = [...ASKS].sort(() => Math.random() - .5).slice(0, 3);
-  const pick = [...words.map(w => ({ w, k: 'word' })), ...sides.map(w => ({ w, k: 'side' })), ...asks.map(w => ({ w, k: 'ask' }))];
-  pick.forEach(({ w, k }, i) => {
-    const a = -1.15 + 2.3 * (i + .5) / pick.length, r = 125 + (i % 3) * 44;
+  const words = []; while (pool.length && words.length < 2) words.push(...pool.splice(Math.floor(Math.random() ** 1.6 * Math.min(pool.length, 24)), 1)); // favour early (lead-section) links
+  const sides = side.filter(w => !used.has(w) && !words.includes(w) && w !== info.title).slice(0, 2);
+  const asks = [...ASKS].sort(() => Math.random() - .5).slice(0, 2);
+  addFrags(n, [...words.map(w => ({ w, k: 'word' })), ...sides.map(w => ({ w, k: 'side' })), ...asks.map(w => ({ w, k: 'ask' }))]);
+  const gen = await genP; if (tok !== fragTok) return;
+  const have = new Set([...used, ...frags.map(f => f._w)]);
+  addFrags(n, gen.filter(w => !have.has(w) && w !== n.text).slice(0, 5).map(w => ({ w, k: "gen" })));
+}
+function addFrags(n, items){
+  items.forEach(({ w, k }, i) => {
     const b = document.createElement('button'); b.className = 'frag ' + k; b.innerHTML = '<span></span>'; b.querySelector('span').textContent = w;
-    b.title = k === 'side' ? '이 단어가 등장하는 다른 곳' : k === 'ask' ? '이 관점으로 직접 써서 붙이기' : '이 단어의 위키 문서에서';
-    b._dx = Math.cos(a) * r * 1.15; b._dy = Math.sin(a) * r * .8; b.style.animationDelay = (-i * .7) + 's';
+    b._w = w; b._k = k; b.title = k === 'side' ? '이 단어와 비슷한 다른 곳' : k === 'ask' ? '이 관점으로 직접 써서 붙이기' : '연관 단어';
+    b.style.animationDelay = (-Math.random() * 6) + 's';
     b.style.left = n.x + 'px'; b.style.top = n.y + 'px'; b.style.transitionDelay = (i * 35) + 'ms';   // burst out from the word
     b.onclick = e => { e.stopPropagation();
       if (k === 'ask') { lens = w; $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); render(); $('#in').focus(); return; } // a question becomes the lens for the next typed branch
       b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, lens, { x: n.x + b._dx, y: n.y + b._dy }); };
     $('#world').appendChild(b); frags.push(b);
   });
+  // spread every fragment (old and new) evenly over the arc
+  frags.sort((a, b) => ORDER[a._k] - ORDER[b._k]).forEach((b, i) => {
+    const a = -1.2 + 2.4 * (i + .5) / frags.length, r = 115 + (i % 3) * 40;
+    b._dx = 60 + Math.cos(a) * r * 1.05; b._dy = Math.sin(a) * r * .8; });   // shifted right so long labels under the word stay clear
   requestAnimationFrame(() => requestAnimationFrame(updateFrags));
 }
 function updateFrags(){ const n = byId(fragFor), full = n && kids(n.id).length >= MAX;
