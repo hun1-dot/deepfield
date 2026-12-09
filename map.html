@@ -27,18 +27,20 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .node{position:absolute;width:0;height:0;cursor:pointer;user-select:none}
 .node .hit{position:absolute;left:calc(-1 * var(--r));top:calc(-1 * var(--r));width:calc(2 * var(--r));height:calc(2 * var(--r));border-radius:50%}
-.node .lab{position:absolute;left:0;top:calc(var(--r) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:2px;white-space:nowrap}
+.node .lab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2px;white-space:nowrap}
 .node span{font-size:15px;font-weight:600;padding:1px 5px;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff;transition:font-size .3s}
 .node.root span{font-size:20px;font-weight:800}
 .node small{position:absolute;left:50%;top:-15px;transform:translateX(-50%);font-size:11px;color:var(--dim)}
 .node.sel span{font-size:19px;font-weight:800}
 .node.onpath:not(.sel) span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
-.node .x{opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
+.node .x{position:absolute;left:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
 .node:hover .x,.node.sel .x{opacity:1}
 .node input{font:600 15px Pretendard,sans-serif;border:1px solid var(--fg);border-radius:4px;padding:1px 4px;width:150px;background:#fff}
 .frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s,left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1);border:0;padding:4px;border-radius:8px;background:none}
 .frag.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.node .lab{transition:opacity .4s}.node.dim .lab{opacity:.35}
+.node .lab{transition:opacity .4s,top .4s,transform .4s}.node.dim .lab{opacity:.35}
+.node.sel .lab{top:calc(var(--r) + 8px);transform:translateX(-50%)}
+.node:hover span{font-weight:800}.node.dim:hover .lab{opacity:1}
 .frag:hover{background:#0000000a}
 .frag::before{display:none}
 .frag span{text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
@@ -441,17 +443,18 @@ function frame(t){
     // idle clouds turn and breathe like 3D blobs; the selected one flattens so its shape reads
     r.rot += ((focus ? 0 : Math.sin(time * .35 + r.seed) * .75) - r.rot) * .04;
     const cs = Math.cos(r.rot), sn = Math.sin(r.rot);
+    r.h = (r.h || 0) + ((n.id === hoverId ? 1 : 0) - (r.h || 0)) * .15; const big = r.R * (1 + .1 * r.h);
     for (const p of r.ps) {
       const z = Math.sqrt(Math.max(0, 1 - p.tx * p.tx - p.ty * p.ty)), wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(p.ty, p.tx) * 3 + time * .9 + r.seed);
       p.z = -p.tx * sn + z * cs;
       const amp = focus ? .3 : 1.4, k0 = time * .8 + p.s * 40;
-      const tx = r.x + (p.tx * cs + z * sn) * wob * r.R + Math.sin(k0 + p.ty * 4) * amp, ty = r.y + p.ty * wob * r.R + Math.cos(k0 * 1.1 + p.tx * 4) * amp;
+      const tx = r.x + (p.tx * cs + (z - .67) * sn) * wob * big + Math.sin(k0 + p.ty * 4) * amp, ty = r.y + p.ty * wob * big + Math.cos(k0 * 1.1 + p.tx * 4) * amp;
       const k = .006 + .014 * p.s; p.vx += (tx - p.x) * k; p.vy += (ty - p.y) * k;
       const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
       if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 12 / cam.z ? -.5 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet toward the cursor
       p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
     }
-    const maxL = r.R * .45, fade = dim ? .35 : 1;
+    const maxL = r.R * .45, fade = (dim ? .35 : 1) * (focus ? 1 : .4 + .6 * r.h);
     for (const [lo, hi, al, lw] of [[0, .45, .1, .5], [.45, .75, .26, .8], [.75, 2, .7, 1.3]]) {
       ctx.beginPath();
       for (const p of r.ps) for (const q of [p.n1, p.n2]) { if (!q) continue; const w = Math.min(p.a, q.a);
@@ -507,7 +510,9 @@ stage.addEventListener('pointerdown', e => { if (e.target.closest('.node,.frag')
 stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
 stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
 // drag a word to move it (and its branches) anywhere
-let drag = null, justDragged = false;
+let drag = null, justDragged = false, hoverId = null;
+$('#world').addEventListener('pointerover', e => { hoverId = e.target.closest('.node')?.dataset.id || null; });
+$('#world').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.node')) hoverId = null; });
 $('#world').addEventListener('pointerdown', e => {
   const el = e.target.closest('.node'); if (!el || e.target.closest('.x,input')) return;
   const n = byId(el.dataset.id); drag = { id: n.id, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
