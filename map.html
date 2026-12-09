@@ -340,8 +340,9 @@ const getShape = key => { if (!shapeCache.has(key)) shapeCache.set(key, buildSha
 const loadImg = src => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = src; });
 async function buildShape(key){
   const N = 96, oc = document.createElement('canvas'); oc.width = oc.height = N;
-  const g = oc.getContext('2d', { willReadFrequently: true }), isImg = key[0] === 'i';
+  const g = oc.getContext('2d', { willReadFrequently: true }), isImg = key[0] === 'i', isVec = key[0] === 'v';
   if (isImg) { const im = await loadImg(key.slice(2)), sc = Math.max(N / im.width, N / im.height); g.drawImage(im, (N - im.width * sc) / 2, (N - im.height * sc) / 2, im.width * sc, im.height * sc); }
+  else if (isVec) { const im = await loadImg(key.slice(2)), sc = N * .74 / Math.max(im.width, im.height); g.drawImage(im, (N - im.width * sc) / 2, (N - im.height * sc) / 2, im.width * sc, im.height * sc); }
   else { const t = key.slice(2), font = fs => `900 ${fs}px Pretendard,"Malgun Gothic",sans-serif`;
     g.font = font(100); const fs = Math.min(N * .62, 100 * N * .9 / g.measureText(t).width);
     g.font = font(fs); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, N / 2, N / 2 + fs * .06); }
@@ -370,6 +371,24 @@ function assign(r, base){
     p.n1 = b1; p.n2 = b2; }
 }
 const norm = t => (t || '').replace(/\s+/g, '').toLowerCase();
+// shapes from free icons: the word's English Wikipedia title (via the Korean article's language link), searched on Iconify.
+// Permissive sets only (Apache-2.0 / MIT / CC0), so no on-screen credit is needed; outline styles read badly as particles
+const ICON_SETS = 'mdi,material-symbols,ic,ph,bi,fluent,healthicons,mingcute,ri,fa6-solid';
+const iconCache = {};
+function iconFor(info, term){
+  const k = info.title || term;
+  return iconCache[k] ||= (async () => {
+    let en = info.lang === 'en' ? info.title : /^[a-z][a-z \-]*$/i.test(term.trim()) ? term.trim() : null;
+    if (!en && info.lang === 'ko') en = (await wiki('ko', { action: 'query', prop: 'langlinks', lllang: 'en', titles: info.title })).query?.pages?.[0]?.langlinks?.[0]?.title;
+    if (!en) return null;
+    const q = en.replace(/\s*\(.*\)$/, ''), slug = q.toLowerCase().replace(/\s+/g, '-'), sets = ICON_SETS.split(',');
+    const r = await fetch('https://api.iconify.design/search?' + new URLSearchParams({ query: q, limit: 60, prefixes: ICON_SETS })).then(r => r.json());
+    // an icon named exactly like the word wins, then the set order above (mdi's bold glyphs make the clearest particle shapes)
+    const rank = i => (i.split(':')[1] === slug ? 0 : 100) + sets.indexOf(i.split(':')[0]);
+    const pick = (r.icons || []).filter(i => !/outline|-line|light|twotone|duotone|thin/.test(i)).sort((a, b) => rank(a) - rank(b))[0];
+    return pick ? 'https://api.iconify.design/' + pick.replace(':', '/') + '.svg?height=96' : null;
+  })().catch(() => null);
+}
 function ensureRt(n, origin){
   if (rt.has(n.id)) return rt.get(n.id);
   const from = origin || rt.get(n.parent) || { x: n.x || 0, y: n.y || 0 };
@@ -380,7 +399,8 @@ function ensureRt(n, origin){
     const info = await lookup(n.text);
     // only trust the article's picture when the article really is this word (avoids e.g. 자취 -> the maths "locus")
     const same = info.title && (norm(info.title).includes(norm(n.text)) || norm(n.text).includes(norm(info.title)));
-    const base = (same && info.thumb && await getShape('i:' + info.thumb)) || await getShape('t:' + n.text.slice(0, 6));
+    const icon = await iconFor(info, n.text);   // icon, then the article's picture, then the word itself
+    const base = (icon && await getShape('v:' + icon)) || (same && info.thumb && await getShape('i:' + info.thumb)) || await getShape('t:' + n.text.slice(0, 6));
     if (rt.get(n.id) === r) assign(r, base);
   })();
   return r;
