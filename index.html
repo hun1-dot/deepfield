@@ -7,11 +7,13 @@
 <meta name="description" content="흩어진 아이디어 조각을 던지면 Wikipedia · Wikidata · Atlas Obscura에서 배경 지식과 논쟁점을 끌어와 의미가 가까운 것끼리 점 구름으로 묶어주는 아이디어 발상 도구.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
+:root{--cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 16H26M17 7l9 9-9 9' stroke='%23fff' stroke-width='8'/%3E%3Cpath d='M5 16H26M17 7l9 9-9 9' stroke='%23000' stroke-width='5'/%3E%3C/g%3E%3C/svg%3E") 27 16, auto}
+html,body{cursor:var(--cur)}
 :root{--bg:#efefee;--fg:#141414;--dim:#7c7c78;--line:#00000017;--panel:#f6f6f4f0}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow:hidden}
-canvas{position:fixed;inset:0;display:block;cursor:grab}
-canvas.drag{cursor:grabbing} canvas.point{cursor:pointer}
+canvas{position:fixed;inset:0;display:block;cursor:var(--cur)}
+canvas.drag{cursor:var(--cur)} canvas.point{cursor:var(--cur)}
 .mono{font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;font-size:12px;font-weight:500}
 #brand{position:fixed;left:28px;top:24px;pointer-events:none}
 #brand b{font-size:13px;letter-spacing:.32em}
@@ -21,7 +23,7 @@ canvas.drag{cursor:grabbing} canvas.point{cursor:pointer}
 body.open #controls{right:448px}
 #controls label{display:flex;gap:10px;align-items:center;color:var(--dim)}
 input[type=range]{accent-color:var(--fg);width:110px}
-button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;transition:background .2s,border-color .2s}
+button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:var(--cur);transition:background .2s,border-color .2s}
 button:hover{background:#0000000a;border-color:#00000040}
 button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #bar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);width:min(560px,calc(100vw - 56px));transition:left .5s cubic-bezier(.2,.8,.2,1)}
@@ -59,7 +61,7 @@ body.open #panel{transform:none}
 .idea h3{font-size:15px;font-weight:600}
 .idea .src{color:var(--dim);font-size:12px;margin:2px 0 8px}
 .idea .src a{color:inherit}
-.idea p{color:#3a3a38;font-size:13px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.idea p{color:#3a3a38;font-size:13px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;cursor:var(--cur)}
 .idea p.full{-webkit-line-clamp:unset}
 .x{border:0;color:var(--dim);padding:2px 6px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
