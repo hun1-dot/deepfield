@@ -184,8 +184,9 @@ async function wiki(lang, params){
 // only accept an article that really is this word: an exact title or redirect (수면 -> 잠), else a search hit whose title contains it.
 // Full-text search alone drags in unrelated pages for phrases (기존에 중요했던 것들 -> 하노이).
 const squash = t => (t || '').replace(/\s+/g, '').toLowerCase();
-const sameWord = (title, term) => { const a = squash(title.replace(/\s*\(.*\)$/, '')), b = squash(term); return a === b || (b.length >= 2 && a.includes(b)) || (a.length >= 2 && b.includes(a) && a.length >= b.length * .6); };
-console.assert(sameWord('우산과 양산', '우산') && !sameWord('하노이', '기존에 중요했던 것들') && sameWord('빛 공해', '빛공해') && !sameWord('것', '기존에 중요했던 것들'), 'sameWord self-check');
+// only the same word, spacing aside: "3000년의 기다림" (a film) or "기다림 (드가)" (a painting) are not 기다림
+const sameWord = (title, term) => !/\(/.test(title) && squash(title) === squash(term);
+console.assert(sameWord('빛 공해', '빛공해') && !sameWord('3000년의 기다림', '기다림') && !sameWord('기다림 (드가)', '기다림') && !sameWord('우산과 양산', '우산'), 'sameWord self-check');
 async function matchTitle(lang, term){
   const q = await wiki(lang, { action: 'query', titles: term, redirects: 1 });
   const pg = q.query?.pages?.[0]; if (pg && !pg.missing && !pg.invalid) return pg.title;
@@ -216,10 +217,9 @@ console.assert(cleanLinks(['1879년', '빛 공해 (환경)', '가로등', '나�
 // "elsewhere" fragments: Wikipedia's similar articles (morelike) for a matched article, else articles mentioning a single word
 const sideCache = {};
 function sideHits(term, title){
-  if (!title && /\s/.test(term.trim())) return Promise.resolve([]);   // phrases drag in noise
-  const key = title || term;
-  return sideCache[key] ||= wiki('ko', { action: 'query', list: 'search', srsearch: title ? 'morelike:' + title : term, srlimit: 15 })
-    .then(s => cleanLinks((s.query?.search || []).map(r => r.title), term)).catch(() => (delete sideCache[key], []));
+  if (!title) return Promise.resolve([]);   // a plain search drags in films, singers and namesakes
+  return sideCache[title] ||= wiki('ko', { action: 'query', list: 'search', srsearch: 'morelike:' + title, srlimit: 15 })
+    .then(s => cleanLinks((s.query?.search || []).map(r => r.title), term)).catch(() => (delete sideCache[title], []));
 }
 // jump questions: move the word to another place, time, person or scale
 const ASKS = ['자연에서는 어떻게?', '100년 전엔?', '아이가 쓴다면?', '노인이 쓴다면?', '반대로 하면?', '아예 없앤다면?', '다른 나라에선?',
@@ -234,10 +234,14 @@ function parseGen(text){
 }
 console.assert(parseGen('1. 손글씨, 종이 지도\n"전화번호부"\n눈금이 안 보이면? 외출 중 보관은?\n---\n광고 https://x.io').join() === '손글씨,종이 지도,전화번호부,눈금이 안 보이면?,외출 중 보관은?', 'parseGen self-check');
 // one call returns both: concrete associations, and questions that poke at who uses it and what gets in their way
-let nextGenAt = 0;   // free tier: 1 reply per 45 s per IP
+let nextGenAt = 0, genWaitUntil = 0;   // free tier: 1 reply per 45 s per IP
+// the waiting fragment counts down while we hold back for the rate limit
+setInterval(() => { const f = frags.find(f => f._k === 'wait'), s = Math.ceil((genWaitUntil - Date.now()) / 1000);
+  if (f) f.querySelector('span').textContent = s > 0 ? `떠올리는 중… ${s}초` : '떠올리는 중…'; }, 500);
 async function genFetch(prompt, id){
   for (let tries = 0; tries < 3; tries++) {
-    const wait = nextGenAt - Date.now(); if (wait > 0) await new Promise(ok => setTimeout(ok, wait));
+    const wait = nextGenAt - Date.now();
+    if (wait > 0) { genWaitUntil = nextGenAt; await new Promise(ok => setTimeout(ok, wait)); genWaitUntil = 0; }
     if (fragFor !== id) throw new Error('stale');   // user picked another word while we waited
     nextGenAt = Date.now() + 46000;
     const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?private=true', { signal: AbortSignal.timeout(25000) });
@@ -285,11 +289,28 @@ function addFrags(n, items){
       b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, lens, { x: n.x + b._dx, y: n.y + b._dy }); };
     $('#world').appendChild(b); frags.push(b);
   });
-  // spread every fragment (old and new) evenly over the arc
-  frags.sort((a, b) => ORDER[a._k] - ORDER[b._k]).forEach((b, i) => {
-    const a = -1.2 + 2.4 * (i + .5) / frags.length, r = 115 + (i % 3) * 40;
-    b._dx = 60 + Math.cos(a) * r * 1.05; b._dy = Math.sin(a) * r * .8; });   // shifted right so long labels under the word stay clear
+  frags.sort((a, b) => ORDER[a._k] - ORDER[b._k]);
+  spreadFrags(n);
   requestAnimationFrame(() => requestAnimationFrame(updateFrags));
+}
+// staggered columns right of the word, sized to the visible band between top bar and input,
+// skipping slots under the summary card (fixed on screen, so mapped into world space)
+function spreadFrags(n){
+  const z = tcam.z, toW = (sx, sy) => ({ x: (sx - tcam.x) / z - n.x, y: (sy - tcam.y) / z - n.y });
+  const top = toW(0, 64).y, bot = toW(0, innerHeight - 180).y, rowH = 46;
+  const colW = Math.max(...frags.map(b => b.offsetWidth), 60) + 26;
+  const c = $('#card').classList.contains('on') && $('#card').getBoundingClientRect();
+  const cA = c && toW(c.left - 10, c.top - 10), cB = c && toW(c.right + 10, c.bottom + 10);
+  const fit = Math.max(3, Math.min(6, Math.floor((bot - top) / rowH))), cols = Math.ceil(frags.length / fit), per = Math.ceil(frags.length / cols);
+  const y0 = Math.min(Math.max(top, -per * rowH / 2), bot - per * rowH) + rowH / 2;
+  let slot = 0;
+  frags.forEach(b => {
+    for (;; slot++) {
+      const col = Math.floor(slot / per), row = slot % per;
+      const x = (n.parent ? 46 : 66) + 40 + col * colW + colW / 2, y = y0 + row * rowH + (col % 2) * rowH / 2;
+      if (slot > 200 || !cA || x + colW / 2 < cA.x || x - colW / 2 > cB.x || y + rowH / 2 < cA.y || y - rowH / 2 > cB.y) { b._dx = x; b._dy = y; slot++; break; }
+    }
+  });
 }
 function updateFrags(){ const n = byId(fragFor), full = n && kids(n.id).length >= MAX;
   frags.forEach(f => { if (n) { f.style.left = (n.x + f._dx) + 'px'; f.style.top = (n.y + f._dy) + 'px'; } f.classList.toggle('on', !full); f.disabled = full; }); }
