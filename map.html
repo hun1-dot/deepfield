@@ -23,16 +23,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 #stage{position:fixed;inset:0;cursor:grab;touch-action:none}
 #stage.drag{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0}
-#links{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-#links path{fill:none;stroke:#141414;stroke-width:1;opacity:.55;transition:d .5s}
-.node{position:absolute;transform:translate(-8px,-50%);display:flex;align-items:center;gap:10px;transition:left .5s cubic-bezier(.2,.8,.2,1),top .5s cubic-bezier(.2,.8,.2,1);cursor:pointer;user-select:none;white-space:nowrap}
-.node::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--fg);flex:none;transition:transform .2s,box-shadow .2s}
-.node.root::before{width:22px;height:22px;margin-left:-3px}
-.node span{font-size:15px;font-weight:600;background:#efefeecc;padding:2px 4px;border-radius:4px}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.node{position:absolute;width:0;height:0;cursor:pointer;user-select:none}
+.node .hit{position:absolute;left:calc(-1 * var(--r));top:calc(-1 * var(--r));width:calc(2 * var(--r));height:calc(2 * var(--r));border-radius:50%}
+.node .lab{position:absolute;left:0;top:calc(var(--r) + 8px);transform:translateX(-50%);display:flex;align-items:center;gap:2px;white-space:nowrap}
+.node span{font-size:15px;font-weight:600;background:#efefeecc;padding:1px 5px;border-radius:4px;transition:background .2s,color .2s}
 .node.root span{font-size:20px;font-weight:800}
-.node small{position:absolute;left:26px;top:-14px;font-size:11px;color:var(--dim)}
-.node.sel::before{box-shadow:0 0 0 5px var(--bg),0 0 0 6.5px var(--fg)}
-.node.onpath span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.node small{position:absolute;left:50%;top:-15px;transform:translateX(-50%);font-size:11px;color:var(--dim)}
+.node.sel span{background:var(--fg);color:var(--bg)}
+.node.onpath:not(.sel) span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .node .x{opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
 .node:hover .x,.node.sel .x{opacity:1}
 .node input{font:600 15px Pretendard,sans-serif;border:1px solid var(--fg);border-radius:4px;padding:1px 4px;width:150px;background:#fff}
@@ -67,7 +66,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 </style>
 </head>
 <body>
-<div id="stage"><div id="world"><svg id="links" width="1" height="1"></svg></div></div>
+<div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
 <div id="brand"><b>DEEPFIELD MAP</b><a href="./">← 점 구름</a></div>
 <div id="path" aria-live="polite"></div>
 <div id="tools"><button id="copy">글로 복사</button><button id="reset">새로 시작</button></div>
@@ -83,12 +82,12 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 <script>
 {
 const $ = s => document.querySelector(s);
-const MAX = 3, KEY = 'deepfield.map.v1', DX = 230, DY = 64;
+const MAX = 3, KEY = 'deepfield.map.v1', DX = 300, DY = 150;
 const LENSES = ['누가', '어디서', '언제', '어떤 기분', '대신 쓰는 것', '왜 불편'];
 let st = { nodes: [], dropped: [], sel: null };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...st, nodes: st.nodes.map(({ _el, ...n }) => n) })); } catch (e) {} };
-let lens = null, cam = { x: 0, y: 0, z: 1 }, frags = [], fragFor = null;
+let lens = null, cam = { x: 0, y: 0, z: 1 }, tcam = { ...cam }, frags = [], fragFor = null, litPath = new Set(), mouse = { x: -1e4, y: -1e4 };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const byId = id => st.nodes.find(n => n.id === id);
 const kids = id => st.nodes.filter(n => n.parent === id);
@@ -103,27 +102,26 @@ function layout(){
     if (!c.length) n.y = slot++ * DY; else { c.forEach(k => place(k, d + 1)); n.y = (c[0].y + c[c.length - 1].y) / 2; } };
   const r = root(); if (r) place(r, 0);
 }
-console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }] }; layout(); const ok = byId('a').y === 32 && byId('c').x === DX; st = s; return ok; })(), 'layout self-check');
+console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }] }; layout(); const ok = byId('a').y === DY / 2 && byId('c').x === DX; st = s; return ok; })(), 'layout self-check');
 
 function render(){
   layout();
-  const world = $('#world'), svg = $('#links');
+  const world = $('#world');
   $('#empty').style.display = st.nodes.length ? 'none' : '';
   const sel = byId(st.sel), onPath = new Set(sel ? pathOf(sel).map(n => n.id) : []);
   for (const el of world.querySelectorAll('.node')) if (!byId(el.dataset.id)) el.remove();
   for (const n of st.nodes) {
     let el = world.querySelector(`.node[data-id="${n.id}"]`);
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
-      el.innerHTML = '<small></small><span></span><button class="x" aria-label="버리기">×</button>';
-      el.style.left = (byId(n.parent)?.x ?? n.x) + 'px'; el.style.top = (byId(n.parent)?.y ?? n.y) + 'px';
+      el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><span></span><button class="x" aria-label="버리기">×</button></div>';
       world.appendChild(el); }
+    const r = ensureRt(n); el.style.setProperty('--r', r.R + 'px'); r.el = el;
     el.querySelector('span').textContent = n.text;
     el.querySelector('small').textContent = n.lens || '';
     el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id));
-    requestAnimationFrame(() => { el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; });
   }
-  svg.innerHTML = st.nodes.filter(n => n.parent).map(n => { const p = byId(n.parent), mx = (p.x + n.x) / 2;
-    return `<path d="M${p.x} ${p.y} C${mx} ${p.y},${mx} ${n.y},${n.x} ${n.y}" style="opacity:${onPath.has(n.id) ? .9 : .35}"/>`; }).join('');
+  for (const id of rt.keys()) if (!byId(id)) rt.delete(id);
+  litPath = onPath;
   $('#path').innerHTML = sel ? pathOf(sel).map(n => `<span></span>`).join('<i>→</i>') : '';
   if (sel) [...$('#path').querySelectorAll('span')].forEach((s, i) => s.textContent = pathOf(sel)[i].text);
   $('#in').placeholder = !st.nodes.length ? '가운데 단어 (예: 가로등)' : sel ? `'${sel.text}'에 붙일 가지${lens ? ' · ' + lens : ''}` : '먼저 단어를 하나 선택하세요';
@@ -138,16 +136,16 @@ function renderDrawer(){
 }
 
 function select(id){ st.sel = id; render(); centerOn(byId(id)); showFrags(byId(id)); showCard(byId(id)); }
-function centerOn(n){ if (!n) return; cam.x = innerWidth * .38 - n.x * cam.z; cam.y = innerHeight * .45 - n.y * cam.z; applyCam(true); }
-function applyCam(smooth){ const w = $('#world'); w.style.transition = smooth ? 'transform .6s cubic-bezier(.2,.8,.2,1)' : 'none'; w.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`; }
+function centerOn(n){ if (!n) return; tcam.x = innerWidth * .38 - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
+function applyCam(){ Object.assign(tcam, cam); }
 
-function add(text, parentId, lensTag){
+function add(text, parentId, lensTag, origin){
   text = text.trim(); if (!text) return;
   if (!st.nodes.length) { const n = { id: uid(), text }; st.nodes.push(n); select(n.id); return; }
   const p = byId(parentId); if (!p) { toast('먼저 붙일 단어를 클릭해 선택하세요'); return; }
   if (kids(p.id).length >= MAX) { toast(`가지는 ${MAX}개까지 — 하나를 버리거나 한 칸 더 들어가세요`); return; }
   if (kids(p.id).some(k => k.text === text)) return;
-  st.nodes.push({ id: uid(), text, parent: p.id, lens: lensTag || undefined });
+  const nn = { id: uid(), text, parent: p.id, lens: lensTag || undefined }; st.nodes.push(nn); if (origin) ensureRt(nn, origin);
   render(); updateFrags(); centerOn(p);
 }
 function drop(id){
@@ -179,8 +177,8 @@ async function lookup(term){
       const s = await wiki(lang, { action: 'query', list: 'search', srsearch: term, srlimit: 1 });
       const title = s.query?.search?.[0]?.title; if (!title) continue;
       const [p, e] = await Promise.all([wiki(lang, { action: 'parse', page: title, prop: 'links', redirects: 1 }),
-        wiki(lang, { action: 'query', prop: 'extracts', exintro: 1, explaintext: 1, exsentences: 3, titles: title, redirects: 1 })]);
-      return { lang, title, extract: e.query?.pages?.[0]?.extract || '', words: cleanLinks((p.parse?.links || []).filter(l => l.ns === 0 && l.exists).map(l => l.title), term) };
+        wiki(lang, { action: 'query', prop: 'extracts|pageimages', exintro: 1, explaintext: 1, exsentences: 3, piprop: 'thumbnail', pithumbsize: 160, titles: title, redirects: 1 })]);
+      return { lang, title, extract: e.query?.pages?.[0]?.extract || '', thumb: e.query?.pages?.[0]?.thumbnail?.source, words: cleanLinks((p.parse?.links || []).filter(l => l.ns === 0 && l.exists).map(l => l.title), term) };
     }
     return { words: [] };
   })().catch(e => { delete cache[term]; console.warn(e); return { words: [] }; });
@@ -203,10 +201,10 @@ async function showFrags(n){
   const pick = []; while (pool.length && pick.length < 10) pick.push(...pool.splice(Math.floor(Math.random() ** 1.6 * Math.min(pool.length, 24)), 1)); // favour early (lead-section) links
   if (!pick.length) { toast('떠오르는 단어가 없어요 — 직접 써서 붙여보세요'); return; }
   pick.forEach((w, i) => {
-    const a = -1.15 + 2.3 * (i + .5) / pick.length, r = 170 + (i % 3) * 46;
+    const a = -1.15 + 2.3 * (i + .5) / pick.length, r = 125 + (i % 3) * 44;
     const b = document.createElement('button'); b.className = 'frag'; b.innerHTML = '<span></span>'; b.querySelector('span').textContent = w;
-    b._dx = Math.cos(a) * r * 1.25; b._dy = Math.sin(a) * r; b.style.animationDelay = (-i * .7) + 's';
-    b.onclick = e => { e.stopPropagation(); b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, lens); };
+    b._dx = Math.cos(a) * r * 1.15; b._dy = Math.sin(a) * r; b.style.animationDelay = (-i * .7) + 's';
+    b.onclick = e => { e.stopPropagation(); b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, lens, { x: n.x + b._dx, y: n.y + b._dy }); };
     $('#world').appendChild(b); frags.push(b); setTimeout(() => b.classList.add('on'), 40 + i * 45);
   });
   updateFrags();
@@ -223,6 +221,111 @@ async function showCard(n){
   c.querySelector('h3').textContent = info.title; c.querySelector('p').textContent = info.extract || '요약이 없어요.';
   c.querySelector('a').href = `https://${info.lang}.wikipedia.org/wiki/${encodeURIComponent(info.title)}`;
   c.classList.add('on');
+}
+
+// ---------- particle clouds: each word is a cloud shaped by its Wikipedia image, or by the word itself ----------
+const cv = $('#cv'), ctx = cv.getContext('2d'); let W, H, DPR;
+function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
+addEventListener('resize', resize); resize();
+const PER = 240, rt = new Map();
+const DISC = Array.from({ length: 4000 }, (_, i) => { const r = Math.sqrt((i + .5) / 4000), a = i * 2.39996; return [Math.cos(a) * r, Math.sin(a) * r, .55]; });
+const shapeCache = new Map();
+const getShape = key => { if (!shapeCache.has(key)) shapeCache.set(key, buildShape(key).catch(() => null)); return shapeCache.get(key); };
+const loadImg = src => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = src; });
+async function buildShape(key){
+  const N = 96, oc = document.createElement('canvas'); oc.width = oc.height = N;
+  const g = oc.getContext('2d', { willReadFrequently: true }), isImg = key[0] === 'i';
+  if (isImg) { const im = await loadImg(key.slice(2)), sc = Math.max(N / im.width, N / im.height); g.drawImage(im, (N - im.width * sc) / 2, (N - im.height * sc) / 2, im.width * sc, im.height * sc); }
+  else { const t = key.slice(2), font = fs => `900 ${fs}px Pretendard,"Malgun Gothic",sans-serif`;
+    g.font = font(100); const fs = Math.min(N * .62, 100 * N * .9 / g.measureText(t).width);
+    g.font = font(fs); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, N / 2, N / 2 + fs * .06); }
+  const d = g.getImageData(0, 0, N, N).data, lum = new Float32Array(N * N), w = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) lum[i] = isImg ? (d[i*4] * .299 + d[i*4+1] * .587 + d[i*4+2] * .114) / 255 : d[i*4+3] / 255;
+  let bg = 0;
+  if (isImg) { let k = 0; for (let i = 0; i < N; i++) for (const j of [i, (N-1)*N + i, i*N, i*N + N-1]) { bg += lum[j]; k++; } bg /= k; }
+  let mx = 0, sum = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, r = Math.hypot(x - N/2 + .5, y - N/2 + .5) / (N/2);
+    w[i] = Math.pow(Math.abs(lum[i] - bg), 1.4) * (r > 1 ? 0 : r > .82 ? (1 - r) / .18 : 1); mx = Math.max(mx, w[i]); }
+  if (mx < .04) throw new Error('flat image');
+  const cum = new Float32Array(N * N); for (let i = 0; i < N * N; i++) cum[i] = sum += w[i];
+  return Array.from({ length: 1500 }, () => { const u = Math.random() * sum; let lo = 0, hi = N * N - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; cum[m] < u ? lo = m + 1 : hi = m; }
+    return [((lo % N) + Math.random()) / N * 2 - 1, (((lo / N) | 0) + Math.random()) / N * 2 - 1, .3 + .7 * w[lo] / mx]; });
+}
+function assign(r, base){
+  base ||= DISC; const off = Math.floor(Math.random() * base.length);
+  r.ps.forEach((p, i) => { const b = base[(off + i * 7) % base.length]; p.tx = b[0]; p.ty = b[1]; p.a = b[2]; });
+  const h = Math.max(.05, 1.6 * Math.sqrt(Math.PI / r.ps.length)), grid = new Map(), cell = (x, y) => x + ',' + y;
+  for (const p of r.ps) { const k = cell(Math.floor(p.tx / h), Math.floor(p.ty / h)); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
+  for (const p of r.ps) { const gx = Math.floor(p.tx / h), gy = Math.floor(p.ty / h); let b1 = null, b2 = null, d1 = h * h, d2 = h * h;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const q of grid.get(cell(gx + dx, gy + dy)) || []) {
+      if (q === p) continue; const dd = (q.tx - p.tx) ** 2 + (q.ty - p.ty) ** 2;
+      if (dd < d1) { b2 = b1; d2 = d1; b1 = q; d1 = dd; } else if (dd < d2) { b2 = q; d2 = dd; } }
+    p.n1 = b1; p.n2 = b2; }
+}
+const norm = t => (t || '').replace(/\s+/g, '').toLowerCase();
+function ensureRt(n, origin){
+  if (rt.has(n.id)) return rt.get(n.id);
+  const from = origin || rt.get(n.parent) || { x: n.x || 0, y: n.y || 0 };
+  const r = { x: from.x, y: from.y, R: n.parent ? 46 : 66, rot: 0, seed: Math.random() * 9,
+    ps: Array.from({ length: PER }, () => ({ x: from.x + (Math.random() - .5) * 16, y: from.y + (Math.random() - .5) * 16, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, s: Math.random(), tx: 0, ty: 0, a: .5, z: 0 })) };
+  rt.set(n.id, r); assign(r, null);
+  (async () => {
+    const info = await lookup(n.text);
+    // only trust the article's picture when the article really is this word (avoids e.g. 자취 -> the maths "locus")
+    const same = info.title && (norm(info.title).includes(norm(n.text)) || norm(n.text).includes(norm(info.title)));
+    const base = (same && info.thumb && await getShape('i:' + info.thumb)) || await getShape('t:' + n.text.slice(0, 6));
+    if (rt.get(n.id) === r) assign(r, base);
+  })();
+  return r;
+}
+
+let time = 0;
+function frame(t){
+  time = t / 1000;
+  for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
+  $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = 'rgba(239,239,238,.7)'; ctx.fillRect(0, 0, W, H);   // motion trails
+  ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
+  for (const n of st.nodes) { const r = ensureRt(n); r.x += ((n.x || 0) - r.x) * .1; r.y += ((n.y || 0) - r.y) * .1;
+    if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
+  // branches: thin curves from cloud edge to cloud edge
+  ctx.lineWidth = 1 / cam.z;
+  for (const n of st.nodes) { if (!n.parent) continue; const a = rt.get(n.parent), b = rt.get(n.id); if (!a || !b) continue;
+    const x1 = a.x + a.R * .9, x2 = b.x - b.R * .9, mx = (x1 + x2) / 2;
+    ctx.strokeStyle = `rgba(20,20,20,${litPath.has(n.id) ? .7 : .25})`;
+    ctx.beginPath(); ctx.moveTo(x1, a.y); ctx.bezierCurveTo(mx, a.y, mx, b.y, x2, b.y); ctx.stroke(); }
+  const rr = 60 / cam.z;
+  for (const n of st.nodes) {
+    const r = rt.get(n.id); if (!r) continue;
+    const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
+    // idle clouds turn and breathe like 3D blobs; the selected one flattens so its shape reads
+    r.rot += ((focus ? 0 : Math.sin(time * .35 + r.seed) * .75) - r.rot) * .04;
+    const cs = Math.cos(r.rot), sn = Math.sin(r.rot);
+    for (const p of r.ps) {
+      const z = Math.sqrt(Math.max(0, 1 - p.tx * p.tx - p.ty * p.ty)), wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(p.ty, p.tx) * 3 + time * .9 + r.seed);
+      p.z = -p.tx * sn + z * cs;
+      const amp = focus ? .3 : 1.4, k0 = time * .8 + p.s * 40;
+      const tx = r.x + (p.tx * cs + z * sn) * wob * r.R + Math.sin(k0 + p.ty * 4) * amp, ty = r.y + p.ty * wob * r.R + Math.cos(k0 * 1.1 + p.tx * 4) * amp;
+      const k = .006 + .014 * p.s; p.vx += (tx - p.x) * k; p.vy += (ty - p.y) * k;
+      const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
+      if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 12 / cam.z ? -.5 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet toward the cursor
+      p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
+    }
+    const maxL = r.R * .45, fade = dim ? .35 : 1;
+    for (const [lo, hi, al, lw] of [[0, .45, .1, .5], [.45, .75, .26, .8], [.75, 2, .7, 1.3]]) {
+      ctx.beginPath();
+      for (const p of r.ps) for (const q of [p.n1, p.n2]) { if (!q) continue; const w = Math.min(p.a, q.a);
+        if (w < lo || w >= hi || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > maxL) continue; ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
+      ctx.strokeStyle = `rgba(20,20,20,${al * fade})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
+    }
+    ctx.fillStyle = '#141414';
+    for (const p of r.ps) { const depth = .55 + .45 * (p.z + 1) / 2, s = (.5 + 1.5 * p.a * p.a) * depth / cam.z;
+      ctx.globalAlpha = (.25 + .75 * p.a) * depth * fade; ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2); }
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
 }
 
 // ---------- input ----------
@@ -262,13 +365,14 @@ $('#reset').onclick = () => { if (!st.nodes.length) return; st = { nodes: [], dr
 // ---------- pan / zoom ----------
 const stage = $('#stage'); let pan = null;
 stage.addEventListener('pointerdown', e => { if (e.target.closest('.node,.frag')) return; pan = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
-stage.addEventListener('pointermove', e => { if (!pan) return; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; applyCam(false); });
+stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan) return; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
 stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); pan = null; });
 stage.addEventListener('wheel', e => { e.preventDefault(); const z = Math.min(2, Math.max(.4, cam.z * Math.exp(-e.deltaY * .0015)));
-  cam.x = e.clientX - (e.clientX - cam.x) * z / cam.z; cam.y = e.clientY - (e.clientY - cam.y) * z / cam.z; cam.z = z; applyCam(false); }, { passive: false });
+  cam.x = e.clientX - (e.clientX - cam.x) * z / cam.z; cam.y = e.clientY - (e.clientY - cam.y) * z / cam.z; cam.z = z; applyCam(); }, { passive: false });
 
 render();
-if (byId(st.sel)) select(st.sel); else if (root()) centerOn(root()); else { cam.x = innerWidth * .38; cam.y = innerHeight * .45; applyCam(false); }
+if (byId(st.sel)) select(st.sel); else if (root()) centerOn(root()); else { cam.x = innerWidth * .38; cam.y = innerHeight * .45; applyCam(); }
+Object.assign(cam, tcam); requestAnimationFrame(frame);
 $('#in').focus();
 }
 </script>
