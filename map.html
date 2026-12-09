@@ -36,16 +36,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 .node .x{opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
 .node:hover .x,.node.sel .x{opacity:1}
 .node input{font:600 15px Pretendard,sans-serif;border:1px solid var(--fg);border-radius:4px;padding:1px 4px;width:150px;background:#fff}
-.frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s,left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1);animation:float 6s ease-in-out infinite;border:0;padding:4px;border-radius:8px;background:none}
+.frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s,left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1);border:0;padding:4px;border-radius:8px;background:none}
 .frag.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .node .lab{transition:opacity .4s}.node.dim .lab{opacity:.35}
 .frag:hover{background:#0000000a}
 .frag::before{content:"";width:7px;height:7px;border-radius:50%;border:1.3px solid var(--fg)}
-.frag span{font-size:13px;color:#3a3a38;white-space:nowrap}
+.frag span{font-size:12px;color:#55554f;white-space:nowrap}
+.frag.gen span{font-size:15px;color:#1e1e1c}
 .frag.side::before{width:5px;height:5px;border:0;background:var(--fg)}
-.frag.side span{color:var(--dim)}
+.frag.side span{color:var(--dim);font-size:11px}
 .frag.ask::before{width:9px;height:9px;border-style:dashed}
-.frag.ask span{color:var(--fg);font-weight:500}
+.frag.ask span{color:var(--fg);font-weight:500;font-size:14px}
 .frag.wait{pointer-events:none}.frag.wait::before{border-color:var(--dim)}.frag.wait span{color:var(--dim);animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 @keyframes float{50%{margin-top:-6px}}
@@ -293,23 +294,24 @@ function addFrags(n, items){
   spreadFrags(n);
   requestAnimationFrame(() => requestAnimationFrame(updateFrags));
 }
-// staggered columns right of the word, sized to the visible band between top bar and input,
-// skipping slots under the summary card (fixed on screen, so mapped into world space)
+// network layout: new fragments scatter around the word (right-biased, the parent sits left), then relax:
+// labels push each other apart and out of clouds, the summary card and the screen edges
 function spreadFrags(n){
   const z = tcam.z, toW = (sx, sy) => ({ x: (sx - tcam.x) / z - n.x, y: (sy - tcam.y) / z - n.y });
-  const top = toW(0, 64).y, bot = toW(0, innerHeight - 180).y, rowH = 46;
-  const colW = Math.max(...frags.map(b => b.offsetWidth), 60) + 26;
+  const lo = toW(16, 60), hi = toW(innerWidth - 16, innerHeight - 175), R = n.parent ? 46 : 66;
   const c = $('#card').classList.contains('on') && $('#card').getBoundingClientRect();
-  const cA = c && toW(c.left - 10, c.top - 10), cB = c && toW(c.right + 10, c.bottom + 10);
-  const fit = Math.max(3, Math.min(6, Math.floor((bot - top) / rowH))), cols = Math.ceil(frags.length / fit), per = Math.ceil(frags.length / cols);
-  const y0 = Math.min(Math.max(top, -per * rowH / 2), bot - per * rowH) + rowH / 2;
-  let slot = 0;
-  frags.forEach(b => {
-    for (;; slot++) {
-      const col = Math.floor(slot / per), row = slot % per;
-      const x = (n.parent ? 46 : 66) + 40 + col * colW + colW / 2, y = y0 + row * rowH + (col % 2) * rowH / 2;
-      if (slot > 200 || !cA || x + colW / 2 < cA.x || x - colW / 2 > cB.x || y + rowH / 2 < cA.y || y - rowH / 2 > cB.y) { b._dx = x; b._dy = y; slot++; break; }
-    }
+  const obs = st.nodes.map(m => m.id === n.id ? { x: 0, y: 14, w: R + 30, h: R + 34 } : { x: m.x - n.x, y: m.y - n.y + 12, w: 62, h: 66 });
+  if (c) { const a = toW(c.left - 12, c.top - 12), b = toW(c.right + 12, c.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
+  frags.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 8 - b.offsetHeight / 2;
+    if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
+  const out = (b, o) => { const ox = b._bw + o.w - Math.abs(b._dx - o.x), oy = b._h + o.h - Math.abs(b._dy - o.y);
+    if (ox <= 0 || oy <= 0) return; if (ox < oy) b._dx += Math.sign(b._dx - o.x || 1) * ox; else b._dy += Math.sign(b._dy - o.y || 1) * oy; };
+  for (let it = 0; it < 150; it++) frags.forEach((a, i) => {
+    for (let j = i + 1; j < frags.length; j++) { const b = frags[j], ox = a._bw + b._bw - Math.abs(a._dx - b._dx), oy = a._h + b._h - Math.abs(a._dy - b._dy);
+      if (ox <= 0 || oy <= 0) continue;
+      if (ox < oy) { const d = Math.sign(b._dx - a._dx || 1) * ox / 2; a._dx -= d; b._dx += d; } else { const d = Math.sign(b._dy - a._dy || 1) * oy / 2; a._dy -= d; b._dy += d; } }
+    obs.forEach(o => out(a, o));
+    a._dx = Math.min(Math.max(a._dx, lo.x + a._bw), hi.x - a._bw); a._dy = Math.min(Math.max(a._dy, lo.y + a._h), hi.y - a._h);
   });
 }
 function updateFrags(){ const n = byId(fragFor), full = n && kids(n.id).length >= MAX;
@@ -396,9 +398,20 @@ function frame(t){
   // branches: thin curves from cloud edge to cloud edge
   ctx.lineWidth = 1 / cam.z;
   for (const n of st.nodes) { if (!n.parent) continue; const a = rt.get(n.parent), b = rt.get(n.id); if (!a || !b) continue;
-    const x1 = a.x + a.R * .9, x2 = b.x - b.R * .9, mx = (x1 + x2) / 2;
-    ctx.strokeStyle = `rgba(20,20,20,${litPath.has(n.id) ? .7 : .25})`;
-    ctx.beginPath(); ctx.moveTo(x1, a.y); ctx.bezierCurveTo(mx, a.y, mx, b.y, x2, b.y); ctx.stroke(); }
+    const lit = litPath.has(n.id); ctx.strokeStyle = `rgba(20,20,20,${lit ? .22 : .07})`; ctx.beginPath();
+    for (let k = 0; k < (lit ? 22 : 12); k++) { const p = a.ps[(k * 61 + 7) % a.ps.length], q = b.ps[(k * 43 + 11) % b.ps.length]; ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
+    ctx.stroke(); }
+  // fragments: a fan of hairlines from the selected cloud's particles to each dot, and a faint mesh to the two nearest fragments
+  const fn = byId(fragFor), fr = fn && rt.get(fn.id);
+  if (fr) {
+    const pts = frags.filter(f => f.classList.contains('on') && f._dx != null).map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
+    ctx.lineWidth = .6 / cam.z; ctx.strokeStyle = 'rgba(20,20,20,.07)'; ctx.beginPath();
+    pts.forEach(([x, y], i) => { for (let k = 0; k < 9; k++) { const p = fr.ps[(i * 37 + k * 53) % fr.ps.length]; ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); } });
+    ctx.stroke(); ctx.strokeStyle = 'rgba(20,20,20,.13)'; ctx.beginPath();
+    pts.forEach(([x, y], i) => pts.map(([u, v], j) => [j, (u - x) ** 2 + (v - y) ** 2]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, 2)
+      .forEach(([j]) => { ctx.moveTo(x, y); ctx.lineTo(pts[j][0], pts[j][1]); }));
+    ctx.stroke(); ctx.lineWidth = 1 / cam.z;
+  }
   const rr = 60 / cam.z;
   for (const n of st.nodes) {
     const r = rt.get(n.id); if (!r) continue;
