@@ -35,11 +35,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 .node .x{opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
 .node:hover .x,.node.sel .x{opacity:1}
 .node input{font:600 15px Pretendard,sans-serif;border:1px solid var(--fg);border-radius:4px;padding:1px 4px;width:150px;background:#fff}
-.frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s;animation:float 6s ease-in-out infinite;border:0;padding:4px;border-radius:8px;background:none}
+.frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s,left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1);animation:float 6s ease-in-out infinite;border:0;padding:4px;border-radius:8px;background:none}
 .frag.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.node .lab{transition:opacity .4s}.node.dim .lab{opacity:.35}
 .frag:hover{background:#0000000a}
 .frag::before{content:"";width:7px;height:7px;border-radius:50%;border:1.3px solid var(--fg)}
 .frag span{font-size:13px;color:#3a3a38;white-space:nowrap}
+.frag.side::before{width:5px;height:5px;border:0;background:var(--fg)}
+.frag.side span{color:var(--dim)}
+.frag.ask::before{width:9px;height:9px;border-style:dashed}
+.frag.ask span{color:var(--fg);font-weight:500}
 @keyframes float{50%{margin-top:-6px}}
 #bar{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);width:min(600px,calc(100vw - 40px));z-index:3}
 #lenses{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
@@ -76,7 +81,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 <div id="bar">
   <div id="lenses" role="group" aria-label="관점"></div>
   <input id="in" aria-label="새 가지 입력" autocomplete="off">
-  <p id="hint" class="cap">Enter = 선택한 단어에 가지 추가 · 파편 클릭 = 붙이기 · 더블클릭 = 고치기 · 단어 드래그 = 옮기기 · 빈 곳 드래그 = 화면 이동 · 휠 = 확대</p>
+  <p id="hint" class="cap">Enter = 가지 추가 · 파편: ○ 문서 속 단어 · ● 다른 곳 · ◌ 질문(누르고 직접 쓰기) · 더블클릭 = 고치기 · 단어 드래그 = 옮기기 · 빈 곳 드래그 = 화면 이동 · 휠 = 확대</p>
 </div>
 <div id="toast" role="status"></div>
 <script>
@@ -120,7 +125,7 @@ function render(){
     const r = ensureRt(n); el.style.setProperty('--r', r.R + 'px'); r.el = el;
     el.querySelector('span').textContent = n.text;
     el.querySelector('small').textContent = n.lens || '';
-    el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id));
+    el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
   }
   for (const id of rt.keys()) if (!byId(id)) rt.delete(id);
   litPath = onPath;
@@ -137,8 +142,11 @@ function renderDrawer(){
   d.querySelectorAll('li span').forEach((s, i) => s.textContent = st.dropped[i].nodes[0].text);
 }
 
-function select(id){ st.sel = id; render(); centerOn(byId(id)); showFrags(byId(id)); showCard(byId(id)); }
-function centerOn(n){ if (!n) return; tcam.x = innerWidth * .38 - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
+const FOCUS_Z = 1.45;   // selecting a word zooms in so its fragments read clearly
+function select(id){ st.sel = id; render(); centerOn(byId(id), FOCUS_Z); showFrags(byId(id)); showCard(byId(id)); }
+function centerOn(n, z){ if (!n) return; if (z) tcam.z = z; tcam.x = innerWidth * .3 - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
+function deselect(){ st.sel = null; clearFrags(); showCard(null); render();
+  const cx = (innerWidth / 2 - tcam.x) / tcam.z, cy = (innerHeight / 2 - tcam.y) / tcam.z; tcam.z = 1; tcam.x = innerWidth / 2 - cx; tcam.y = innerHeight / 2 - cy; }
 function applyCam(){ Object.assign(tcam, cam); }
 
 function add(text, parentId, lensTag, origin){
@@ -199,27 +207,43 @@ async function lookup(term){
 function cleanLinks(titles, term){
   const seen = new Set();
   return titles.map(t => t.replace(/\s*\(.*\)$/, '')).filter(t => {
-    if (seen.has(t) || t === term || t.length > 14 || /[:\/]|^\d|\d(년|월|일|세기)$|목록|^List of|^ISBN/i.test(t)) return false;
+    if (seen.has(t) || t === term || t.length > 14 || /[:\/]|^\d|\d(년|월|일|세기)$|목록|^List of|^ISBN|웨이백 머신|국제 표준|디지털 객체 식별자|ArXiv|CiteSeerX|PubMed|JSTOR|위키데이터|위키미디어|인터넷 아카이브/i.test(t)) return false;
     seen.add(t); return true; });
 }
 console.assert(cleanLinks(['1879년', '빛 공해 (환경)', '가로등', '나트륨등', '위키백과:정책'], '가로등').join() === '빛 공해,나트륨등', 'cleanLinks self-check');
 
+// "elsewhere" fragments: other articles that mention the word (a single word only; phrases drag in noise)
+const sideCache = {};
+function sideHits(term){
+  if (/\s/.test(term.trim())) return Promise.resolve([]);
+  return sideCache[term] ||= wiki('ko', { action: 'query', list: 'search', srsearch: term, srlimit: 15 })
+    .then(s => cleanLinks((s.query?.search || []).map(r => r.title), term)).catch(() => (delete sideCache[term], []));
+}
+// jump questions: move the word to another place, time, person or scale
+const ASKS = ['자연에서는 어떻게?', '100년 전엔?', '아이가 쓴다면?', '노인이 쓴다면?', '반대로 하면?', '아예 없앤다면?', '다른 나라에선?',
+  '동물이라면?', '의식처럼 만들면?', '소리로 바꾸면?', '공공장소라면?', '여럿이 함께라면?', '가장 짜증 나는 순간은?', '몰래 하는 사람은?', '1000배 크다면?', '손바닥만 하다면?'];
 let fragTok = 0;
 async function showFrags(n){
   clearFrags(); if (!n) return; fragFor = n.id; const tok = ++fragTok;
-  const info = await lookup(n.text); if (tok !== fragTok) return;
+  const [info, side] = await Promise.all([lookup(n.text), sideHits(n.text)]); if (tok !== fragTok) return;
   const used = new Set(st.nodes.map(x => x.text));
   const pool = info.words.slice(0, 40).filter(w => !used.has(w));
-  const pick = []; while (pool.length && pick.length < 10) pick.push(...pool.splice(Math.floor(Math.random() ** 1.6 * Math.min(pool.length, 24)), 1)); // favour early (lead-section) links
-  if (!pick.length) { toast('위키에 딱 맞는 문서가 없어요 — 관점을 골라 직접 써서 붙여보세요'); return; }
-  pick.forEach((w, i) => {
+  const words = []; while (pool.length && words.length < 6) words.push(...pool.splice(Math.floor(Math.random() ** 1.6 * Math.min(pool.length, 24)), 1)); // favour early (lead-section) links
+  const sides = side.filter(w => !used.has(w) && !words.includes(w) && w !== info.title).slice(0, words.length ? 3 : 7);
+  const asks = [...ASKS].sort(() => Math.random() - .5).slice(0, 3);
+  const pick = [...words.map(w => ({ w, k: 'word' })), ...sides.map(w => ({ w, k: 'side' })), ...asks.map(w => ({ w, k: 'ask' }))];
+  pick.forEach(({ w, k }, i) => {
     const a = -1.15 + 2.3 * (i + .5) / pick.length, r = 125 + (i % 3) * 44;
-    const b = document.createElement('button'); b.className = 'frag'; b.innerHTML = '<span></span>'; b.querySelector('span').textContent = w;
-    b._dx = Math.cos(a) * r * 1.15; b._dy = Math.sin(a) * r; b.style.animationDelay = (-i * .7) + 's';
-    b.onclick = e => { e.stopPropagation(); b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, lens, { x: n.x + b._dx, y: n.y + b._dy }); };
-    $('#world').appendChild(b); frags.push(b); setTimeout(() => b.classList.add('on'), 40 + i * 45);
+    const b = document.createElement('button'); b.className = 'frag ' + k; b.innerHTML = '<span></span>'; b.querySelector('span').textContent = w;
+    b.title = k === 'side' ? '이 단어가 등장하는 다른 곳' : k === 'ask' ? '이 관점으로 직접 써서 붙이기' : '이 단어의 위키 문서에서';
+    b._dx = Math.cos(a) * r * 1.15; b._dy = Math.sin(a) * r * .8; b.style.animationDelay = (-i * .7) + 's';
+    b.style.left = n.x + 'px'; b.style.top = n.y + 'px'; b.style.transitionDelay = (i * 35) + 'ms';   // burst out from the word
+    b.onclick = e => { e.stopPropagation();
+      if (k === 'ask') { lens = w; $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); render(); $('#in').focus(); return; } // a question becomes the lens for the next typed branch
+      b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, lens, { x: n.x + b._dx, y: n.y + b._dy }); };
+    $('#world').appendChild(b); frags.push(b);
   });
-  updateFrags();
+  requestAnimationFrame(() => requestAnimationFrame(updateFrags));
 }
 function updateFrags(){ const n = byId(fragFor), full = n && kids(n.id).length >= MAX;
   frags.forEach(f => { if (n) { f.style.left = (n.x + f._dx) + 'px'; f.style.top = (n.y + f._dy) + 'px'; } f.classList.toggle('on', !full); f.disabled = full; }); }
@@ -366,7 +390,7 @@ $('#world').addEventListener('dblclick', e => {
 $('#world').addEventListener('keydown', e => { const el = e.target.closest('.node'); if (!el || e.target.tagName === 'INPUT') return;
   if (e.key === 'Enter') select(el.dataset.id); if (e.key === 'Delete') drop(el.dataset.id); });
 $('#drawer').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) restore(+b.dataset.i); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.tagName !== 'INPUT') { st.sel = null; clearFrags(); showCard(null); render(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.tagName !== 'INPUT') deselect(); });
 $('#copy').onclick = async () => {
   const r = root(); if (!r) return;
   const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + (n.lens ? `[${n.lens}] ` : '') + n.text); kids(n.id).forEach(k => walk(k, d + 1)); }; walk(r, 0);
@@ -378,8 +402,8 @@ $('#reset').onclick = () => { if (!st.nodes.length) return; st = { nodes: [], dr
 // ---------- pan / zoom ----------
 const stage = $('#stage'); let pan = null;
 stage.addEventListener('pointerdown', e => { if (e.target.closest('.node,.frag')) return; pan = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
-stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan) return; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
-stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); pan = null; });
+stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
+stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
 // drag a word to move it (and its branches) anywhere
 let drag = null, justDragged = false;
 $('#world').addEventListener('pointerdown', e => {
