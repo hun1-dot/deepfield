@@ -212,12 +212,13 @@ function cleanLinks(titles, term){
 }
 console.assert(cleanLinks(['1879년', '빛 공해 (환경)', '가로등', '나트륨등', '위키백과:정책'], '가로등').join() === '빛 공해,나트륨등', 'cleanLinks self-check');
 
-// "elsewhere" fragments: other articles that mention the word (a single word only; phrases drag in noise)
+// "elsewhere" fragments: Wikipedia's similar articles (morelike) for a matched article, else articles mentioning a single word
 const sideCache = {};
-function sideHits(term){
-  if (/\s/.test(term.trim())) return Promise.resolve([]);
-  return sideCache[term] ||= wiki('ko', { action: 'query', list: 'search', srsearch: term, srlimit: 15 })
-    .then(s => cleanLinks((s.query?.search || []).map(r => r.title), term)).catch(() => (delete sideCache[term], []));
+function sideHits(term, title){
+  if (!title && /\s/.test(term.trim())) return Promise.resolve([]);   // phrases drag in noise
+  const key = title || term;
+  return sideCache[key] ||= wiki('ko', { action: 'query', list: 'search', srsearch: title ? 'morelike:' + title : term, srlimit: 15 })
+    .then(s => cleanLinks((s.query?.search || []).map(r => r.title), term)).catch(() => (delete sideCache[key], []));
 }
 // jump questions: move the word to another place, time, person or scale
 const ASKS = ['자연에서는 어떻게?', '100년 전엔?', '아이가 쓴다면?', '노인이 쓴다면?', '반대로 하면?', '아예 없앤다면?', '다른 나라에선?',
@@ -225,7 +226,7 @@ const ASKS = ['자연에서는 어떻게?', '100년 전엔?', '아이가 쓴다�
 let fragTok = 0;
 async function showFrags(n){
   clearFrags(); if (!n) return; fragFor = n.id; const tok = ++fragTok;
-  const [info, side] = await Promise.all([lookup(n.text), sideHits(n.text)]); if (tok !== fragTok) return;
+  const info = await lookup(n.text), side = await sideHits(n.text, info.lang === 'ko' ? info.title : null); if (tok !== fragTok) return;
   const used = new Set(st.nodes.map(x => x.text));
   const pool = info.words.slice(0, 40).filter(w => !used.has(w));
   const words = []; while (pool.length && words.length < 6) words.push(...pool.splice(Math.floor(Math.random() ** 1.6 * Math.min(pool.length, 24)), 1)); // favour early (lead-section) links
