@@ -31,7 +31,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 .node span{position:relative;z-index:0;font-size:15px;font-weight:600;padding:1px 7px;text-shadow:0 0 2px #fff,0 0 4px #fff;transition:font-size .3s}
 .node span::before{content:"";position:absolute;inset:-12px -18px;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.8) 35%,rgba(255,255,255,0));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);-webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent);mask-image:radial-gradient(closest-side,#000 45%,transparent)}
 .node.root span{font-size:20px;font-weight:800}
-.node small{position:absolute;left:50%;top:-15px;transform:translateX(-50%);font-size:11px;color:var(--dim)}
+.node small{position:absolute;z-index:1;left:50%;top:-15px;transform:translateX(-50%);font-size:11px;color:var(--dim)}
 .node.sel span{font-size:19px;font-weight:800}
 .node.onpath:not(.sel) span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .node .x{position:absolute;left:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
