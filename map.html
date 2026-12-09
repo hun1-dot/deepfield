@@ -69,14 +69,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 <div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
 <div id="brand"><b>DEEPFIELD MAP</b><a href="./">← 점 구름</a></div>
 <div id="path" aria-live="polite"></div>
-<div id="tools"><button id="copy">글로 복사</button><button id="reset">새로 시작</button></div>
+<div id="tools"><button id="tidy">정렬</button><button id="copy">글로 복사</button><button id="reset">새로 시작</button></div>
 <div id="empty"><div>가운데에 둘 단어 하나를 아래에 써보세요.<em>관련 단어가 파편으로 떠오르면 마음에 드는 것만 골라 붙입니다 · 가지는 최대 3개</em></div></div>
 <aside id="card" aria-live="polite"></aside>
 <div id="drawer"></div>
 <div id="bar">
   <div id="lenses" role="group" aria-label="관점"></div>
   <input id="in" aria-label="새 가지 입력" autocomplete="off">
-  <p id="hint" class="cap">Enter = 선택한 단어에 가지 추가 · 파편 클릭 = 붙이기 · 더블클릭 = 고치기 · 빈 곳 드래그 = 이동 · 휠 = 확대</p>
+  <p id="hint" class="cap">Enter = 선택한 단어에 가지 추가 · 파편 클릭 = 붙이기 · 더블클릭 = 고치기 · 단어 드래그 = 옮기기 · 빈 곳 드래그 = 화면 이동 · 휠 = 확대</p>
 </div>
 <div id="toast" role="status"></div>
 <script>
@@ -100,7 +100,9 @@ function layout(){
   let slot = 0;
   const place = (n, d) => { const c = kids(n.id); n.x = d * DX;
     if (!c.length) n.y = slot++ * DY; else { c.forEach(k => place(k, d + 1)); n.y = (c[0].y + c[c.length - 1].y) / 2; } };
-  const r = root(); if (r) place(r, 0);
+  const r = root(); if (!r) return; place(r, 0);
+  // hand-moved words keep their offset, and carry their branches with them
+  const shift = (n, ax, ay) => { ax += n.ox || 0; ay += n.oy || 0; n.x += ax; n.y += ay; kids(n.id).forEach(k => shift(k, ax, ay)); }; shift(r, 0, 0);
 }
 console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }] }; layout(); const ok = byId('a').y === DY / 2 && byId('c').x === DX; st = s; return ok; })(), 'layout self-check');
 
@@ -170,12 +172,22 @@ async function wiki(lang, params){
   for (const [k, v] of Object.entries({ format: 'json', origin: '*', formatversion: 2, ...params })) u.searchParams.set(k, v);
   const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json();
 }
+// only accept an article that really is this word: an exact title or redirect (수면 -> 잠), else a search hit whose title contains it.
+// Full-text search alone drags in unrelated pages for phrases (기존에 중요했던 것들 -> 하노이).
+const squash = t => (t || '').replace(/\s+/g, '').toLowerCase();
+const sameWord = (title, term) => { const a = squash(title.replace(/\s*\(.*\)$/, '')), b = squash(term); return a === b || (b.length >= 2 && a.includes(b)) || (a.length >= 2 && b.includes(a) && a.length >= b.length * .6); };
+console.assert(sameWord('우산과 양산', '우산') && !sameWord('하노이', '기존에 중요했던 것들') && sameWord('빛 공해', '빛공해') && !sameWord('것', '기존에 중요했던 것들'), 'sameWord self-check');
+async function matchTitle(lang, term){
+  const q = await wiki(lang, { action: 'query', titles: term, redirects: 1 });
+  const pg = q.query?.pages?.[0]; if (pg && !pg.missing && !pg.invalid) return pg.title;
+  const s = await wiki(lang, { action: 'query', list: 'search', srsearch: term, srlimit: 5 });
+  return (s.query?.search || []).map(r => r.title).find(t => sameWord(t, term)) || null;
+}
 async function lookup(term){
   if (cache[term]) return cache[term];
   return cache[term] = (async () => {
     for (const lang of ['ko', 'en']) {
-      const s = await wiki(lang, { action: 'query', list: 'search', srsearch: term, srlimit: 1 });
-      const title = s.query?.search?.[0]?.title; if (!title) continue;
+      const title = await matchTitle(lang, term); if (!title) continue;
       const [p, e] = await Promise.all([wiki(lang, { action: 'parse', page: title, prop: 'links', redirects: 1 }),
         wiki(lang, { action: 'query', prop: 'extracts|pageimages', exintro: 1, explaintext: 1, exsentences: 3, piprop: 'thumbnail', pithumbsize: 160, titles: title, redirects: 1 })]);
       return { lang, title, extract: e.query?.pages?.[0]?.extract || '', thumb: e.query?.pages?.[0]?.thumbnail?.source, words: cleanLinks((p.parse?.links || []).filter(l => l.ns === 0 && l.exists).map(l => l.title), term) };
@@ -199,7 +211,7 @@ async function showFrags(n){
   const used = new Set(st.nodes.map(x => x.text));
   const pool = info.words.slice(0, 40).filter(w => !used.has(w));
   const pick = []; while (pool.length && pick.length < 10) pick.push(...pool.splice(Math.floor(Math.random() ** 1.6 * Math.min(pool.length, 24)), 1)); // favour early (lead-section) links
-  if (!pick.length) { toast('떠오르는 단어가 없어요 — 직접 써서 붙여보세요'); return; }
+  if (!pick.length) { toast('위키에 딱 맞는 문서가 없어요 — 관점을 골라 직접 써서 붙여보세요'); return; }
   pick.forEach((w, i) => {
     const a = -1.15 + 2.3 * (i + .5) / pick.length, r = 125 + (i % 3) * 44;
     const b = document.createElement('button'); b.className = 'frag'; b.innerHTML = '<span></span>'; b.querySelector('span').textContent = w;
@@ -288,7 +300,7 @@ function frame(t){
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = 'rgba(239,239,238,.7)'; ctx.fillRect(0, 0, W, H);   // motion trails
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
-  for (const n of st.nodes) { const r = ensureRt(n); r.x += ((n.x || 0) - r.x) * .1; r.y += ((n.y || 0) - r.y) * .1;
+  for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
   // branches: thin curves from cloud edge to cloud edge
   ctx.lineWidth = 1 / cam.z;
@@ -341,6 +353,7 @@ $('#in').addEventListener('keydown', e => {
 $('#world').addEventListener('click', e => {
   const x = e.target.closest('.x'), el = e.target.closest('.node');
   if (x) { e.stopPropagation(); drop(el.dataset.id); return; }
+  if (justDragged) { justDragged = false; return; }
   if (el && el.dataset.id !== st.sel) select(el.dataset.id);
 });
 $('#world').addEventListener('dblclick', e => {
@@ -367,6 +380,20 @@ const stage = $('#stage'); let pan = null;
 stage.addEventListener('pointerdown', e => { if (e.target.closest('.node,.frag')) return; pan = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
 stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan) return; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
 stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); pan = null; });
+// drag a word to move it (and its branches) anywhere
+let drag = null, justDragged = false;
+$('#world').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.node'); if (!el || e.target.closest('.x,input')) return;
+  const n = byId(el.dataset.id); drag = { id: n.id, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
+});
+addEventListener('pointermove', e => {
+  if (!drag) return; const n = byId(drag.id); if (!n) { drag = null; return; }
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!drag.on && Math.hypot(dx, dy) < 5) return;
+  drag.on = true; n.ox = drag.ox + dx / cam.z; n.oy = drag.oy + dy / cam.z; layout(); updateFrags(); stage.classList.add('drag');
+});
+addEventListener('pointerup', () => { if (drag?.on) { justDragged = true; setTimeout(() => justDragged = false, 0); render(); } drag = null; stage.classList.remove('drag'); });
+$('#tidy').onclick = () => { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); render(); updateFrags(); toast('제자리로 정렬했어요'); };
 stage.addEventListener('wheel', e => { e.preventDefault(); const z = Math.min(2, Math.max(.4, cam.z * Math.exp(-e.deltaY * .0015)));
   cam.x = e.clientX - (e.clientX - cam.x) * z / cam.z; cam.y = e.clientY - (e.clientY - cam.y) * z / cam.z; cam.z = z; applyCam(); }, { passive: false });
 
