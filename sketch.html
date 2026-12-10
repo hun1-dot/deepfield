@@ -40,6 +40,8 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   <button data-t="pen" aria-pressed="true">펜</button>
   <button data-t="erase" aria-pressed="false">지우개</button>
   <button data-t="text" aria-pressed="false">글 쓰기</button>
+  <button id="fix" aria-pressed="true" title="떨림을 줄이고, 대충 그린 선·원·네모를 반듯하게">보정</button>
+  <button id="undo" title="Ctrl+Z · 다시 하기 Ctrl+Shift+Z">되돌리기</button>
   <button id="wipe">비우기</button>
   <button id="png">이미지로 저장</button>
 </div>
@@ -54,7 +56,7 @@ const pathOf = n => { const p = []; for (; n; n = byId(n.parent)) p.unshift(n); 
 const picked = (map.picked || []).map(byId).filter(Boolean);
 // tags: words/notes placed on the board; ink: the drawing as an image
 let sk = { tags: [], ink: null }; try { sk = Object.assign(sk, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-const save = () => { sk.ink = cv.toDataURL(); try { localStorage.setItem(KEY, JSON.stringify(sk)); } catch (e) {} };
+const save = () => { sk.ink = cv.toDataURL(); sk.inkD = devicePixelRatio || 1; try { localStorage.setItem(KEY, JSON.stringify(sk)); } catch (e) {} };
 
 // ---------- side: what was carried over from the map ----------
 const side = $('#side');
@@ -76,26 +78,71 @@ picked.filter(n => !placed.has(n.id)).forEach((n, i, a) => {
   sk.tags.push({ id: Math.random().toString(36).slice(2, 9), from: n.id, text: n.text, x: innerWidth * .55 + Math.cos(ang) * R, y: innerHeight * .5 + Math.sin(ang) * R });
 });
 
-// ---------- drawing ----------
-const cv = $('#cv'), cx = cv.getContext('2d'), board = $('#board'); let tool = 'pen', stroke = null, fitted = false;
-function fit(){ const img = fitted ? cv.toDataURL() : sk.ink, d = devicePixelRatio || 1;
-  cv.width = innerWidth * d; cv.height = innerHeight * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineCap = cx.lineJoin = 'round'; fitted = true;
-  if (img) { const im = new Image(); im.onload = () => cx.drawImage(im, 0, 0, innerWidth, innerHeight); im.src = img; } }
-fit(); addEventListener('resize', fit);
+// ---------- drawing: strokes kept as ops over a base image, so undo can replay them ----------
+const cv = $('#cv'), cx = cv.getContext('2d'), board = $('#board'); let tool = 'pen', stroke = null, base = null, fix = sk.fix !== false;
+const ops = [], past = [], future = [];
+const DPR = () => devicePixelRatio || 1;
+function seg(o, a, b){ cx.globalCompositeOperation = o.tool === 'erase' ? 'destination-out' : 'source-over'; cx.strokeStyle = '#141414';
+  cx.lineWidth = o.tool === 'erase' ? 26 : b.w; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
+function drawOp(o){
+  if (!o.shape) { for (let i = 1; i < o.pts.length; i++) seg(o, o.pts[i - 1], o.pts[i]); return; }
+  const s = o.shape; cx.globalCompositeOperation = 'source-over'; cx.strokeStyle = '#141414'; cx.lineWidth = 2.4; cx.beginPath();
+  if (s.k === 'line') { cx.moveTo(s.a.x, s.a.y); cx.lineTo(s.b.x, s.b.y); }
+  if (s.k === 'ellipse') cx.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, Math.PI * 2);
+  if (s.k === 'rect') cx.rect(s.x, s.y, s.w, s.h);
+  cx.stroke();
+}
+function repaint(){ cx.clearRect(0, 0, innerWidth, innerHeight); cx.globalCompositeOperation = 'source-over';
+  if (base) cx.drawImage(base, 0, 0, base.width / base.d, base.height / base.d); ops.forEach(drawOp); drawTags(); save(); }
+function fit(){ const d = DPR(); cv.width = innerWidth * d; cv.height = innerHeight * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineCap = cx.lineJoin = 'round'; }
+fit(); addEventListener('resize', () => { fit(); repaint(); });
+if (sk.ink) { const im = new Image(); im.onload = () => { im.d = sk.inkD || DPR(); base = im; repaint(); }; im.src = sk.ink; }
+
+// ---------- undo / redo: each step remembers the op count, the tags and the base ----------
+function snap(){ past.push({ n: ops.length, tags: JSON.stringify(sk.tags), base }); if (past.length > 80) past.shift(); future.length = 0; }
+function undo(){ const s = past.pop(); if (!s) return; future.push({ tail: ops.slice(s.n), tags: JSON.stringify(sk.tags), base }); ops.length = s.n; sk.tags = JSON.parse(s.tags); base = s.base; repaint(); }
+function redo(){ const f = future.pop(); if (!f) return; past.push({ n: ops.length, tags: JSON.stringify(sk.tags), base }); ops.push(...f.tail); sk.tags = JSON.parse(f.tags); base = f.base; repaint(); }
+addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.target.isContentEditable) return;
+  const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); } });
+
+// ---------- correction: smooth the hand, and snap a rough line / circle / box to a clean one ----------
+function recognize(p){
+  if (p.length < 6) return null;
+  const xs = p.map(q => q.x), ys = p.map(q => q.y), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const a = p[0], b = p[p.length - 1], d = Math.hypot(b.x - a.x, b.y - a.y);
+  if (d > 30) { const dev = Math.max(...p.map(q => Math.abs((b.x - a.x) * (a.y - q.y) - (a.x - q.x) * (b.y - a.y)) / d)); if (dev < Math.max(5, d * .06)) return { k: 'line', a, b }; }
+  if (Math.min(w, h) < 20 || d > .3 * Math.max(w, h)) return null;   // not closed: leave it as drawn
+  const mean = f => p.reduce((s, q) => s + f(q), 0) / p.length;
+  const ell = mean(q => Math.abs(Math.hypot((q.x - x - w / 2) / (w / 2), (q.y - y - h / 2) / (h / 2)) - 1));
+  const box = mean(q => Math.min(q.x - x, x + w - q.x, q.y - y, y + h - q.y)) / (Math.min(w, h) / 2);
+  if (box < .1 && box < ell) return { k: 'rect', x, y, w, h };
+  if (ell < .14) return { k: 'ellipse', x, y, w, h };
+  return null;
+}
+console.assert((() => { const ring = (f, n = 40) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+  const c = ring(t => ({ x: 100 + 50 * Math.cos(t * 6.283), y: 100 + 50 * Math.sin(t * 6.283) }));
+  const r = [...ring(t => ({ x: t * 100, y: 0 }), 10), ...ring(t => ({ x: 100, y: t * 60 }), 10), ...ring(t => ({ x: 100 - t * 100, y: 60 }), 10), ...ring(t => ({ x: 0, y: 60 - t * 60 }), 10)];
+  const l = ring(t => ({ x: t * 200, y: t * 80 + (t * 37 % 1) * 3 }), 20), s = ring(t => ({ x: t * 200, y: 60 * Math.sin(t * 6.283) }));
+  return recognize(c)?.k === 'ellipse' && recognize(r)?.k === 'rect' && recognize(l)?.k === 'line' && recognize(s) === null; })(), 'shape self-check');
+
 cv.addEventListener('pointerdown', e => {
   if (tool === 'text') return;   // notes are made on click, after the mouse has settled focus
-  cv.setPointerCapture(e.pointerId); stroke = { x: e.clientX, y: e.clientY };
+  cv.setPointerCapture(e.pointerId); snap();
+  const p = { x: e.clientX, y: e.clientY, w: 2.4 }; stroke = { tool, pts: [p] }; ops.push(stroke);
 });
 cv.addEventListener('pointermove', e => { if (!stroke) return;
-  cx.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
-  cx.lineWidth = tool === 'erase' ? 26 : 2.4 * (e.pressure > 0 && e.pointerType === 'pen' ? e.pressure * 1.6 : 1); cx.strokeStyle = '#141414';
-  cx.beginPath(); cx.moveTo(stroke.x, stroke.y); cx.lineTo(e.clientX, e.clientY); cx.stroke(); stroke = { x: e.clientX, y: e.clientY }; });
-cv.addEventListener('pointerup', () => { if (stroke) { stroke = null; save(); } });
+  const last = stroke.pts[stroke.pts.length - 1], k = fix && tool === 'pen' ? .35 : 1;   // the pen trails the hand a little, which irons out jitter
+  const p = { x: last.x + (e.clientX - last.x) * k, y: last.y + (e.clientY - last.y) * k, w: 2.4 * (e.pressure > 0 && e.pointerType === 'pen' ? e.pressure * 1.6 : 1) };
+  seg(stroke, last, p); stroke.pts.push(p); });
+cv.addEventListener('pointerup', e => { if (!stroke) return; const s = stroke; stroke = null;
+  const last = s.pts[s.pts.length - 1], end = { x: e.clientX, y: e.clientY, w: last.w }; seg(s, last, end); s.pts.push(end);
+  const shape = fix && s.tool === 'pen' && recognize(s.pts);
+  if (shape) { s.shape = shape; repaint(); } else save(); });
 cv.addEventListener('click', e => { if (tool === 'text') addTag(e.clientX, e.clientY); });
 
 // ---------- tags: move by dragging, double-click to edit, empty text removes ----------
-function addTag(x, y){ const t = { id: Math.random().toString(36).slice(2, 9), text: '', x, y, note: true }; sk.tags.push(t); drawTags(); edit(t.id); }
-function edit(id){ const el = board.querySelector(`[data-id="${id}"]`); if (!el) return; el.contentEditable = 'true'; el.focus(); getSelection().selectAllChildren(el); }
+function addTag(x, y){ snap(); const t = { id: Math.random().toString(36).slice(2, 9), text: '', x, y, note: true }; sk.tags.push(t); drawTags(); edit(t.id, true); }
+function edit(id, fresh){ const el = board.querySelector(`[data-id="${id}"]`); if (!el) return; if (!fresh) snap(); el.contentEditable = 'true'; el.focus(); getSelection().selectAllChildren(el); }
 function drawTags(){
   board.querySelectorAll('.tag').forEach(e => e.remove());
   for (const t of sk.tags) { const el = document.createElement('div'); el.className = 'tag' + (t.note ? ' note' : ''); el.dataset.id = t.id;
@@ -104,7 +151,7 @@ function drawTags(){
 let mv = null;
 board.addEventListener('pointerdown', e => { const el = e.target.closest('.tag'); if (!el || el.isContentEditable) return;
   const t = sk.tags.find(x => x.id === el.dataset.id); mv = { t, el, dx: e.clientX - t.x, dy: e.clientY - t.y }; el.setPointerCapture(e.pointerId); });
-board.addEventListener('pointermove', e => { if (!mv) return; mv.t.x = e.clientX - mv.dx; mv.t.y = e.clientY - mv.dy; mv.el.style.left = mv.t.x + 'px'; mv.el.style.top = mv.t.y + 'px'; });
+board.addEventListener('pointermove', e => { if (!mv) return; if (!mv.moved) { mv.moved = true; snap(); } mv.t.x = e.clientX - mv.dx; mv.t.y = e.clientY - mv.dy; mv.el.style.left = mv.t.x + 'px'; mv.el.style.top = mv.t.y + 'px'; });
 board.addEventListener('pointerup', () => { if (mv) { mv = null; save(); } });
 board.addEventListener('dblclick', e => { const el = e.target.closest('.tag'); if (el) edit(el.dataset.id); });
 board.addEventListener('focusout', e => { const el = e.target.closest('.tag'); if (!el) return; el.contentEditable = 'false';
@@ -115,8 +162,10 @@ board.addEventListener('keydown', e => { if (e.target.closest('.tag') && (e.key 
 // ---------- toolbar ----------
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tool = b.dataset.t;
   document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); });
-$('#wipe').onclick = () => { if (!confirm('그림과 직접 쓴 글을 지울까요? (담아온 단어는 남아요)')) return;
-  cx.clearRect(0, 0, innerWidth, innerHeight); sk.tags = sk.tags.filter(t => t.from); drawTags(); save(); };
+$('#wipe').onclick = () => { snap(); ops.length = 0; base = null; sk.tags = sk.tags.filter(t => t.from); repaint(); };   // Ctrl+Z brings it back
+$('#undo').onclick = undo;
+$('#fix').onclick = () => { fix = sk.fix = !fix; $('#fix').setAttribute('aria-pressed', fix); save(); };
+$('#fix').setAttribute('aria-pressed', fix);
 $('#png').onclick = () => {
   const d = devicePixelRatio || 1, out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
   const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
