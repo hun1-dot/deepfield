@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Deepfield Sketch — 고른 단어로 아이디어 스케치</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#ffffff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--panel:#f6f6f4f0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.5 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+button:hover{background:#0000000a;border-color:#00000045}
+button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.cap{letter-spacing:.04em;font-size:12px;font-weight:500;color:var(--dim)}
+#brand{position:fixed;left:28px;top:24px;z-index:3}
+#brand b{font-size:13px;letter-spacing:.32em}
+#brand a{color:var(--dim);font-size:12px;margin-left:10px}
+#tools{position:fixed;left:50%;top:18px;transform:translateX(-50%);display:flex;gap:6px;z-index:3;background:#fffffff0;padding:4px;border-radius:999px}
+#side{position:fixed;left:28px;top:70px;bottom:24px;width:230px;overflow:auto;z-index:3}
+#side h4{font-size:15px;font-weight:800;margin-top:12px}
+#side .trail{font-size:11.5px;color:var(--dim)}
+#side .note{font-size:12.5px;color:#3a3a38;white-space:pre-wrap;margin-top:2px}
+#side .idea{font-size:13px;margin-top:6px}
+#side .empty{color:var(--dim);font-size:13px;margin-top:10px}
+#board{position:fixed;inset:0;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+#board.text #cv{cursor:text}
+.tag{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:17px;padding:2px 8px;border-radius:6px;background:#ffffffcc;cursor:move;user-select:none;white-space:nowrap}
+.tag.note{font-weight:500;font-size:15px;cursor:move}
+.tag[contenteditable=true]{cursor:text;outline:1px dashed var(--line)}
+@media (max-width:900px){#side{display:none}}
+</style>
+</head>
+<body>
+<div id="board"><canvas id="cv" aria-label="스케치 판"></canvas></div>
+<div id="brand"><b>DEEPFIELD SKETCH</b><a href="map.html">← 맵으로</a></div>
+<div id="tools" role="toolbar" aria-label="스케치 도구">
+  <button data-t="pen" aria-pressed="true">펜</button>
+  <button data-t="erase" aria-pressed="false">지우개</button>
+  <button data-t="text" aria-pressed="false">글 쓰기</button>
+  <button id="wipe">비우기</button>
+  <button id="png">이미지로 저장</button>
+</div>
+<aside id="side"></aside>
+<script>
+{
+const $ = s => document.querySelector(s);
+const MAP = 'deepfield.map.v1', KEY = 'deepfield.sketch.v1';
+let map = {}; try { map = JSON.parse(localStorage.getItem(MAP) || '{}'); } catch (e) {}
+const nodes = map.nodes || [], byId = id => nodes.find(n => n.id === id);
+const pathOf = n => { const p = []; for (; n; n = byId(n.parent)) p.unshift(n); return p; };
+const picked = (map.picked || []).map(byId).filter(Boolean);
+// tags: words/notes placed on the board; ink: the drawing as an image
+let sk = { tags: [], ink: null }; try { sk = Object.assign(sk, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { sk.ink = cv.toDataURL(); try { localStorage.setItem(KEY, JSON.stringify(sk)); } catch (e) {} };
+
+// ---------- side: what was carried over from the map ----------
+const side = $('#side');
+side.innerHTML = '<p class="cap">맵에서 담아온 단어</p>';
+if (!picked.length) side.innerHTML += '<p class="empty">맵에서 단어 옆 ＋를 눌러 담으면 여기로 와요.</p>';
+for (const n of picked) {
+  const h = document.createElement('h4'), t = document.createElement('p'), m = document.createElement('p');
+  h.textContent = n.text; t.className = 'trail'; t.textContent = pathOf(n).map(x => x.text).join(' → ');
+  m.className = 'note'; m.textContent = n.memo || ''; side.append(h, t, m);
+}
+const ideas = map.ideas || [];
+if (ideas.length) { const c = document.createElement('p'); c.className = 'cap'; c.style.marginTop = '18px'; c.textContent = '합친 아이디어'; side.append(c);
+  for (const x of ideas) { const p = document.createElement('p'); p.className = 'idea'; p.textContent = `${x.a} × ${x.b} — ${x.text}`; side.append(p); } }
+
+// newly picked words land on the board in a loose ring the first time
+const placed = new Set(sk.tags.map(t => t.from).filter(Boolean));
+picked.filter(n => !placed.has(n.id)).forEach((n, i, a) => {
+  const ang = -Math.PI / 2 + i * 2 * Math.PI / Math.max(a.length, 1), R = Math.min(innerWidth, innerHeight) * .22;
+  sk.tags.push({ id: Math.random().toString(36).slice(2, 9), from: n.id, text: n.text, x: innerWidth * .55 + Math.cos(ang) * R, y: innerHeight * .5 + Math.sin(ang) * R });
+});
+
+// ---------- drawing ----------
+const cv = $('#cv'), cx = cv.getContext('2d'), board = $('#board'); let tool = 'pen', stroke = null, fitted = false;
+function fit(){ const img = fitted ? cv.toDataURL() : sk.ink, d = devicePixelRatio || 1;
+  cv.width = innerWidth * d; cv.height = innerHeight * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineCap = cx.lineJoin = 'round'; fitted = true;
+  if (img) { const im = new Image(); im.onload = () => cx.drawImage(im, 0, 0, innerWidth, innerHeight); im.src = img; } }
+fit(); addEventListener('resize', fit);
+cv.addEventListener('pointerdown', e => {
+  if (tool === 'text') return;   // notes are made on click, after the mouse has settled focus
+  cv.setPointerCapture(e.pointerId); stroke = { x: e.clientX, y: e.clientY };
+});
+cv.addEventListener('pointermove', e => { if (!stroke) return;
+  cx.globalCompositeOperation = tool === 'erase' ? 'destination-out' : 'source-over';
+  cx.lineWidth = tool === 'erase' ? 26 : 2.4 * (e.pressure > 0 && e.pointerType === 'pen' ? e.pressure * 1.6 : 1); cx.strokeStyle = '#141414';
+  cx.beginPath(); cx.moveTo(stroke.x, stroke.y); cx.lineTo(e.clientX, e.clientY); cx.stroke(); stroke = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointerup', () => { if (stroke) { stroke = null; save(); } });
+cv.addEventListener('click', e => { if (tool === 'text') addTag(e.clientX, e.clientY); });
+
+// ---------- tags: move by dragging, double-click to edit, empty text removes ----------
+function addTag(x, y){ const t = { id: Math.random().toString(36).slice(2, 9), text: '', x, y, note: true }; sk.tags.push(t); drawTags(); edit(t.id); }
+function edit(id){ const el = board.querySelector(`[data-id="${id}"]`); if (!el) return; el.contentEditable = 'true'; el.focus(); getSelection().selectAllChildren(el); }
+function drawTags(){
+  board.querySelectorAll('.tag').forEach(e => e.remove());
+  for (const t of sk.tags) { const el = document.createElement('div'); el.className = 'tag' + (t.note ? ' note' : ''); el.dataset.id = t.id;
+    el.textContent = t.text; el.style.left = t.x + 'px'; el.style.top = t.y + 'px'; el.title = '끌어서 옮기기 · 두 번 눌러 고치기'; board.appendChild(el); }
+}
+let mv = null;
+board.addEventListener('pointerdown', e => { const el = e.target.closest('.tag'); if (!el || el.isContentEditable) return;
+  const t = sk.tags.find(x => x.id === el.dataset.id); mv = { t, el, dx: e.clientX - t.x, dy: e.clientY - t.y }; el.setPointerCapture(e.pointerId); });
+board.addEventListener('pointermove', e => { if (!mv) return; mv.t.x = e.clientX - mv.dx; mv.t.y = e.clientY - mv.dy; mv.el.style.left = mv.t.x + 'px'; mv.el.style.top = mv.t.y + 'px'; });
+board.addEventListener('pointerup', () => { if (mv) { mv = null; save(); } });
+board.addEventListener('dblclick', e => { const el = e.target.closest('.tag'); if (el) edit(el.dataset.id); });
+board.addEventListener('focusout', e => { const el = e.target.closest('.tag'); if (!el) return; el.contentEditable = 'false';
+  const t = sk.tags.find(x => x.id === el.dataset.id), v = el.textContent.trim();
+  if (!v) sk.tags = sk.tags.filter(x => x !== t); else t.text = v; drawTags(); save(); });
+board.addEventListener('keydown', e => { if (e.target.closest('.tag') && (e.key === 'Enter' && !e.isComposing || e.key === 'Escape')) { e.preventDefault(); e.target.blur(); } });
+
+// ---------- toolbar ----------
+$('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tool = b.dataset.t;
+  document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); });
+$('#wipe').onclick = () => { if (!confirm('그림과 직접 쓴 글을 지울까요? (담아온 단어는 남아요)')) return;
+  cx.clearRect(0, 0, innerWidth, innerHeight); sk.tags = sk.tags.filter(t => t.from); drawTags(); save(); };
+$('#png').onclick = () => {
+  const d = devicePixelRatio || 1, out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+  const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
+  o.scale(d, d); o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillStyle = '#141414';
+  for (const t of sk.tags) { o.font = `${t.note ? 500 : 700} ${t.note ? 15 : 17}px Pretendard, "Malgun Gothic", sans-serif`; o.fillText(t.text, t.x, t.y); }
+  const a = document.createElement('a'); a.download = 'deepfield-sketch.png'; a.href = out.toDataURL('image/png'); a.click();
+};
+drawTags(); try { localStorage.setItem(KEY, JSON.stringify(sk)); } catch (e) {}   // not save(): the saved ink may still be loading
+}
+</script>
+</body>
+</html>

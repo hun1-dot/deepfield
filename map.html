@@ -64,12 +64,41 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 #card p{font-size:13px;color:#3a3a38}
 #card a{color:var(--dim);font-size:12px}
 #drawer{position:fixed;left:28px;bottom:26px;z-index:3;max-width:240px}
+.node .pk{position:absolute;right:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
+.node:hover .pk,.node.sel .pk,.node.picked .pk{opacity:1}.node.picked .pk{color:var(--fg);font-weight:800}
+.node.hasmemo span::after{content:"✎";font-size:11px;font-weight:400;color:var(--dim);margin-left:4px}
+#memo{position:fixed;right:28px;bottom:26px;width:300px;z-index:3;opacity:0;pointer-events:none;transition:opacity .3s}
+#memo.on{opacity:1;pointer-events:auto}
+#memo textarea{width:100%;height:110px;resize:vertical;font:inherit;font-size:14px;line-height:1.55;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#ffffffd8;outline:none}
+#memo textarea:focus{border-color:#00000050}
+#tray{position:fixed;left:28px;top:60px;z-index:3;max-width:260px;display:none}
+#tray.on{display:block}
+#tray .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+#tray .chips button{font-size:12.5px;padding:3px 10px;background:#fff}
+#tray .acts{display:flex;flex-wrap:wrap;gap:6px}
+#tray .acts button{font-size:12.5px;padding:5px 11px}
+#tray .acts .go{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#duo{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:min(760px,calc(100vw - 40px));max-height:calc(100vh - 110px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;z-index:4;display:none}
+#duo.on{display:block}
+#duo .cols{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:start}
+#duo .x2{font-size:22px;color:var(--dim);padding-top:4px}
+#duo h3{font-size:19px;font-weight:800}
+#duo .trail{font-size:12px;color:var(--dim);margin:2px 0 8px}
+#duo .note{font-size:13px;color:#3a3a38;white-space:pre-wrap;margin-bottom:6px}
+#duo .kid{font-size:12.5px;color:#55554f}
+#duo .asks{margin:16px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+#duo .asks button{display:block;border:0;padding:4px 0;font-size:14px;font-weight:500;text-align:left}
+#duo .asks button:hover{background:none;text-decoration:underline}
+#duo input{width:100%;font:inherit;font-size:15px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;outline:none}
+#duo ul{list-style:none;margin-top:10px}#duo li{font-size:13.5px;padding:3px 0}
+#duo .close{position:absolute;right:14px;top:12px;border:0;font-size:18px;color:var(--dim)}
 #drawer ul{list-style:none;margin-bottom:8px;max-height:200px;overflow:auto}
 #drawer li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0;color:var(--dim);font-size:13px}
 #drawer li button{font-size:12px;padding:2px 8px}
 #toast{position:fixed;left:50%;top:64px;transform:translate(-50%,-8px);background:var(--fg);color:var(--bg);border-radius:999px;padding:7px 16px;font-size:13px;opacity:0;transition:opacity .2s,transform .2s;z-index:5;pointer-events:none}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media (max-width:900px){#path{display:none}#card{width:calc(100vw - 56px);top:64px}}
+@media (max-width:1100px){#memo{width:220px;bottom:150px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -84,6 +113,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
   <div id="lenses" role="group" aria-label="관점"></div>
   <input id="in" aria-label="새 가지 입력" autocomplete="off">
 </div>
+<div id="memo"><textarea id="memoIn" aria-label="메모" placeholder="이 단어 메모 — 떠오른 생각을 그냥 적어두세요"></textarea></div>
+<div id="tray" aria-live="polite"></div>
+<div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
 <div id="toast" role="status"></div>
 <script>
 {
@@ -92,12 +124,14 @@ const MAX = 3, KEY = 'deepfield.map.v1', DX = 300, DY = 150;
 const LENSES = ['누가', '어디서', '언제', '어떤 기분', '대신 쓰는 것', '왜 불편'];
 let st = { nodes: [], dropped: [], sel: null };
 try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+st.picked ||= []; st.ideas ||= [];   // picked: ids gathered for comparing or sketching; ideas: one-liners from combining two words
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...st, nodes: st.nodes.map(({ _el, ...n }) => n) })); } catch (e) {} };
 let lens = null, cam = { x: 0, y: 0, z: 1 }, tcam = { ...cam }, frags = [], fragFor = null, litPath = new Set(), mouse = { x: -1e4, y: -1e4 };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const byId = id => st.nodes.find(n => n.id === id);
 const kids = id => st.nodes.filter(n => n.parent === id);
 const root = () => st.nodes.find(n => !n.parent);
+const roots = () => st.nodes.filter(n => !n.parent);
 const pathOf = n => { const p = []; for (; n; n = byId(n.parent)) p.unshift(n); return p; };
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); };
 
@@ -106,11 +140,11 @@ function layout(){
   let slot = 0;
   const place = (n, d) => { const c = kids(n.id); n.x = d * DX;
     if (!c.length) n.y = slot++ * DY; else { c.forEach(k => place(k, d + 1)); n.y = (c[0].y + c[c.length - 1].y) / 2; } };
-  const r = root(); if (!r) return; place(r, 0);
+  const rs = roots(); rs.forEach((r, i) => { if (i) slot += 1; place(r, 0); });   // a blank row between trunks
   // hand-moved words keep their offset, and carry their branches with them
-  const shift = (n, ax, ay) => { ax += n.ox || 0; ay += n.oy || 0; n.x += ax; n.y += ay; kids(n.id).forEach(k => shift(k, ax, ay)); }; shift(r, 0, 0);
+  const shift = (n, ax, ay) => { ax += n.ox || 0; ay += n.oy || 0; n.x += ax; n.y += ay; kids(n.id).forEach(k => shift(k, ax, ay)); }; rs.forEach(r => shift(r, 0, 0));
 }
-console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }] }; layout(); const ok = byId('a').y === DY / 2 && byId('c').x === DX; st = s; return ok; })(), 'layout self-check');
+console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }, { id: 'd' }] }; layout(); const ok = byId('a').y === DY / 2 && byId('c').x === DX && byId('d').y === 3 * DY && byId('d').x === 0; st = s; return ok; })(), 'layout self-check');
 
 function render(){
   layout();
@@ -120,19 +154,63 @@ function render(){
   for (const n of st.nodes) {
     let el = world.querySelector(`.node[data-id="${n.id}"]`);
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
-      el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><span></span><button class="x" aria-label="버리기">×</button></div>';
+      el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button></div>';
       world.appendChild(el); }
     const r = ensureRt(n); el.style.setProperty('--r', r.R + 'px'); r.el = el;
     el.querySelector('span').textContent = n.text;
     el.querySelector('small').textContent = n.lens || '';
     el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
+    el.classList.toggle('picked', st.picked.includes(n.id)); el.classList.toggle('hasmemo', !!n.memo); el.querySelector('.pk').textContent = st.picked.includes(n.id) ? '✓' : '＋';
   }
   for (const id of rt.keys()) if (!byId(id)) rt.delete(id);
   litPath = onPath;
   $('#path').innerHTML = sel ? pathOf(sel).map(n => `<span></span>`).join('<i>→</i>') : '';
   if (sel) [...$('#path').querySelectorAll('span')].forEach((s, i) => s.textContent = pathOf(sel)[i].text);
-  $('#in').placeholder = !st.nodes.length ? '가운데 단어 (예: 가로등)' : sel ? `'${sel.text}'에 붙일 가지${lens ? ' · ' + lens : ''}` : '먼저 단어를 하나 선택하세요';
-  renderDrawer(); save();
+  $('#in').placeholder = !st.nodes.length ? '가운데 단어 (예: 가로등)' : sel ? `'${sel.text}'에 붙일 가지${lens ? ' · ' + lens : ''}` : '새 줄기 시작 — 다른 단어를 써보세요 (단어를 누르면 그 아래에 가지)';
+  $('#memo').classList.toggle('on', !!sel);
+  if (sel && document.activeElement !== $('#memoIn')) $('#memoIn').value = sel.memo || '';
+  renderDrawer(); renderTray(); save();
+}
+
+// ---------- memo: free notes on the selected word ----------
+$('#memoIn').addEventListener('input', e => { const n = byId(st.sel); if (!n) return; n.memo = e.target.value;
+  $('#world').querySelector(`.node[data-id="${n.id}"]`)?.classList.toggle('hasmemo', !!n.memo); save(); });
+
+// ---------- tray: words gathered with ＋ (or Shift+click), to compare two or carry to the sketch page ----------
+function togglePick(id){ st.picked = st.picked.includes(id) ? st.picked.filter(x => x !== id) : [...st.picked, id]; render(); }
+function renderTray(){
+  const t = $('#tray'), ps = st.picked.map(byId).filter(Boolean);
+  t.classList.toggle('on', ps.length > 0); if (!ps.length) { t.innerHTML = ''; return; }
+  t.innerHTML = `<p class="cap">담은 단어 ${ps.length}${st.ideas.length ? ' · 합친 아이디어 ' + st.ideas.length : ''}</p><div class="chips"></div><div class="acts">`
+    + (ps.length === 2 ? '<button data-a="duo">두 개 합치기·비교</button>' : ps.length === 1 ? '<button disabled title="다른 줄기에서 하나 더 담아보세요">하나 더 담으면 비교</button>' : '')
+    + '<button class="go" data-a="sketch">스케치로 →</button><button data-a="clear">비우기</button></div>';
+  ps.forEach(n => { const b = document.createElement('button'); b.textContent = n.text + ' ×'; b.title = '빼기'; b.onclick = () => togglePick(n.id); t.querySelector('.chips').appendChild(b); });
+}
+$('#tray').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'clear') { st.picked = []; render(); } if (a === 'sketch') { save(); location.href = 'sketch.html'; } if (a === 'duo') openDuo(); });
+
+// ---------- two words side by side: compare their trails and notes, then write what they make together ----------
+function openDuo(){
+  const [A, B] = st.picked.map(byId); if (!A || !B) return; const d = $('#duo');
+  const col = n => `<div><h3></h3><p class="trail"></p><p class="note"></p><div class="kid"></div></div>`;
+  d.innerHTML = `<button class="close" aria-label="닫기">×</button><div class="cols">${col(A)}<span class="x2">×</span>${col(B)}</div>
+    <div class="asks"><p class="cap" style="margin-bottom:4px">합치면? (누르면 아래 칸에 이어 써요)</p></div>
+    <input aria-label="합친 아이디어" placeholder="둘을 합친 아이디어 한 줄 → Enter"><ul></ul>`;
+  const cols = d.querySelectorAll('.cols > div');
+  [A, B].forEach((n, i) => { const c = cols[i]; c.querySelector('h3').textContent = n.text;
+    c.querySelector('.trail').textContent = pathOf(n).map(x => x.text).join(' → ');
+    c.querySelector('.note').textContent = n.memo || '';
+    c.querySelector('.kid').textContent = kids(n.id).length ? '가지: ' + kids(n.id).map(k => k.text).join(', ') : ''; });
+  // pick the particle by whether the last syllable has a final consonant (여행과 / 빨래와)
+  const jo = (w, withC, noC) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? withC : noC); };
+  console.assert(jo('여행', '과', '와') === '여행과' && jo('빨래', '과', '와') === '빨래와', 'josa self-check');
+  const asks = [`${A.text}의 핵심을 ${B.text}에 옮기면?`, `${jo(B.text, '을', '를')} 겪는 사람이 ${A.text} 때문에 불편한 순간은?`, `${jo(A.text, '과', '와')} ${jo(B.text, '이', '가')} 한 장면에 있다면?`, `${A.text}의 약점을 ${jo(B.text, '이', '가')} 메운다면?`];
+  const inp = d.querySelector('input'), list = d.querySelector('ul');
+  asks.forEach(q => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => { inp.value = q.replace(/\?$/, ' → '); inp.focus(); }; d.querySelector('.asks').appendChild(b); });
+  const draw = () => { list.innerHTML = ''; st.ideas.filter(x => x.a === A.text && x.b === B.text).forEach(x => { const li = document.createElement('li'); li.textContent = '· ' + x.text; list.appendChild(li); }); };
+  inp.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing || !inp.value.trim()) return; st.ideas.push({ a: A.text, b: B.text, text: inp.value.trim() }); inp.value = ''; save(); draw(); renderTray(); };
+  d.querySelector('.close').onclick = () => d.classList.remove('on');
+  draw(); d.classList.add('on'); inp.focus();
 }
 
 function renderDrawer(){
@@ -151,8 +229,8 @@ function applyCam(){ Object.assign(tcam, cam); }
 
 function add(text, parentId, lensTag, origin){
   text = text.trim(); if (!text) return;
-  if (!st.nodes.length) { const n = { id: uid(), text }; st.nodes.push(n); select(n.id); return; }
-  const p = byId(parentId); if (!p) { toast('먼저 붙일 단어를 클릭해 선택하세요'); return; }
+  if (!parentId) { const n = { id: uid(), text }; st.nodes.push(n); render(); select(n.id); return; }   // nothing selected: start another trunk
+  const p = byId(parentId); if (!p) return;
   if (kids(p.id).length >= MAX) { toast(`가지는 ${MAX}개까지 — 하나를 버리거나 한 칸 더 들어가세요`); return; }
   if (kids(p.id).some(k => k.text === text)) return;
   const nn = { id: uid(), text, parent: p.id, lens: lensTag || undefined }; st.nodes.push(nn); if (origin) ensureRt(nn, origin);
@@ -162,13 +240,13 @@ function drop(id){
   const n = byId(id); if (!n) return;
   const sub = []; const walk = x => { sub.push(x); kids(x.id).forEach(walk); }; walk(n);
   st.nodes = st.nodes.filter(x => !sub.includes(x));
-  if (!n.parent) { st.dropped = []; } else st.dropped.unshift({ nodes: sub.map(({ _el, ...x }) => x) });
+  st.dropped.unshift({ nodes: sub.map(({ _el, ...x }) => x) }); st.picked = st.picked.filter(id => byId(id));
   if (!byId(st.sel)) st.sel = n.parent || null;
   render(); if (st.sel) select(st.sel); else clearFrags();
 }
 function restore(i){
   const b = st.dropped[i], top = b.nodes[0];
-  const p = byId(top.parent) && kids(top.parent).length < MAX ? byId(top.parent) : null;
+  const p = !top.parent || (byId(top.parent) && kids(top.parent).length < MAX);   // a dropped trunk can always come back
   if (!p) { toast('원래 자리가 꽉 찼거나 없어졌어요 — 자리를 비우고 다시 시도하세요'); return; }
   st.nodes.push(...b.nodes); st.dropped.splice(i, 1); render();
 }
@@ -303,7 +381,8 @@ function spreadFrags(n){
   const lo = toW(16, 60), hi = toW(innerWidth - 16, innerHeight - 175), R = n.parent ? 46 : 66;
   const c = $('#card').classList.contains('on') && $('#card').getBoundingClientRect();
   const obs = st.nodes.map(m => m.id === n.id ? { x: 0, y: 14, w: R + 30, h: R + 34 } : { x: m.x - n.x, y: m.y - n.y + 12, w: 62, h: 66 });
-  if (c) { const a = toW(c.left - 12, c.top - 12), b = toW(c.right + 12, c.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
+  const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect()];
+  for (const q of boxes) if (q) { const a = toW(q.left - 12, q.top - 12), b = toW(q.right + 12, q.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
   frags.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
     if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
   const out = (b, o) => { const ox = b._bw + o.w - Math.abs(b._dx - o.x), oy = b._h + o.h - Math.abs(b._dy - o.y);
@@ -483,6 +562,7 @@ $('#in').addEventListener('keydown', e => {
 $('#world').addEventListener('click', e => {
   const x = e.target.closest('.x'), el = e.target.closest('.node');
   if (x) { e.stopPropagation(); drop(el.dataset.id); return; }
+  if (el && (e.target.closest('.pk') || e.shiftKey)) { e.stopPropagation(); togglePick(el.dataset.id); return; }
   if (justDragged) { justDragged = false; return; }
   if (el && el.dataset.id !== st.sel) select(el.dataset.id);
 });
@@ -496,14 +576,16 @@ $('#world').addEventListener('dblclick', e => {
 $('#world').addEventListener('keydown', e => { const el = e.target.closest('.node'); if (!el || e.target.tagName === 'INPUT') return;
   if (e.key === 'Enter') select(el.dataset.id); if (e.key === 'Delete') drop(el.dataset.id); });
 $('#drawer').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) restore(+b.dataset.i); };
-addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.tagName !== 'INPUT') deselect(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#duo').classList.contains('on')) { $('#duo').classList.remove('on'); return; } if (!/INPUT|TEXTAREA/.test(e.target.tagName)) deselect(); });
 $('#copy').onclick = async () => {
-  const r = root(); if (!r) return;
-  const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + (n.lens ? `[${n.lens}] ` : '') + n.text); kids(n.id).forEach(k => walk(k, d + 1)); }; walk(r, 0);
+  if (!st.nodes.length) return;
+  const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + (n.lens ? `[${n.lens}] ` : '') + n.text + (n.memo ? ' — ' + n.memo.replace(/\s+/g, ' ') : '')); kids(n.id).forEach(k => walk(k, d + 1)); };
+  roots().forEach(r => walk(r, 0));
+  if (st.ideas.length) lines.push('', '합친 아이디어:', ...st.ideas.map(x => `- ${x.a} × ${x.b}: ${x.text}`));
   const sel = byId(st.sel); if (sel && sel.parent) lines.push('', '경로: ' + pathOf(sel).map(n => n.text).join(' → '));
   try { await navigator.clipboard.writeText(lines.join('\n')); toast('마인드맵을 글로 복사했어요'); } catch (e) { toast('복사가 막혔어요'); }
 };
-$('#reset').onclick = () => { if (!st.nodes.length) return; st = { nodes: [], dropped: [], sel: null }; clearFrags(); showCard(null); render(); toast('새로 시작합니다'); };
+$('#reset').onclick = () => { if (!st.nodes.length) return; st = { nodes: [], dropped: [], sel: null, picked: [], ideas: [] }; clearFrags(); $('#duo').classList.remove('on'); showCard(null); render(); toast('새로 시작합니다'); };
 
 // ---------- pan / zoom ----------
 const stage = $('#stage'); let pan = null;
@@ -515,7 +597,7 @@ let drag = null, justDragged = false, hoverId = null;
 $('#world').addEventListener('pointerover', e => { hoverId = e.target.closest('.node')?.dataset.id || null; });
 $('#world').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.node')) hoverId = null; });
 $('#world').addEventListener('pointerdown', e => {
-  const el = e.target.closest('.node'); if (!el || e.target.closest('.x,input')) return;
+  const el = e.target.closest('.node'); if (!el || e.target.closest('.x,.pk,input')) return;
   const n = byId(el.dataset.id); drag = { id: n.id, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
 });
 addEventListener('pointermove', e => {
