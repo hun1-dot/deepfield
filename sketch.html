@@ -18,6 +18,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #brand b{font-size:13px;letter-spacing:.32em}
 #brand a{color:var(--dim);font-size:12px;margin-left:10px}
 #tools{position:fixed;left:50%;top:18px;transform:translateX(-50%);display:flex;gap:6px;z-index:3;background:#fffffff0;padding:4px;border-radius:999px}
+#tools button{white-space:nowrap;padding:6px 11px}
 #side{position:fixed;left:28px;top:70px;bottom:24px;width:230px;overflow:auto;z-index:3}
 #side h4{font-size:15px;font-weight:800;margin-top:12px}
 #side .trail{font-size:11.5px;color:var(--dim)}
@@ -30,14 +31,19 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .tag{position:absolute;transform:translate(-50%,-50%);font-weight:700;font-size:17px;padding:2px 8px;border-radius:6px;background:#ffffffcc;cursor:move;user-select:none;white-space:nowrap}
 .tag.note{font-weight:500;font-size:15px;cursor:move}
 .tag[contenteditable=true]{cursor:text;outline:1px dashed var(--line)}
+#board.select #cv{cursor:default}#board.select.over #cv{cursor:move}
+#sel{position:absolute;border:1px solid #0d99ff;pointer-events:none;display:none}
+#sel.on{display:block}
+#sel i{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;background:#fff;border:1px solid #0d99ff;pointer-events:auto}
 @media (max-width:900px){#side{display:none}}
 </style>
 </head>
 <body>
-<div id="board"><canvas id="cv" aria-label="스케치 판"></canvas></div>
+<div id="board"><canvas id="cv" aria-label="스케치 판"></canvas><div id="sel"></div></div>
 <div id="brand"><b>DEEPFIELD SKETCH</b><a href="map.html">← 맵으로</a></div>
 <div id="tools" role="toolbar" aria-label="스케치 도구">
-  <button data-t="pen" aria-pressed="true">펜</button>
+  <button data-t="select" aria-pressed="false" title="그린 것을 눌러 고르고, 끌어서 옮기거나 모서리로 크기 조절 (V)">선택</button>
+  <button data-t="pen" aria-pressed="true" title="P">펜</button>
   <button data-t="erase" aria-pressed="false">지우개</button>
   <button data-t="text" aria-pressed="false">글 쓰기</button>
   <button id="fix" aria-pressed="true">보정 · 낙서</button>
@@ -54,9 +60,11 @@ let map = {}; try { map = JSON.parse(localStorage.getItem(MAP) || '{}'); } catch
 const nodes = map.nodes || [], byId = id => nodes.find(n => n.id === id);
 const pathOf = n => { const p = []; for (; n; n = byId(n.parent)) p.unshift(n); return p; };
 const picked = (map.picked || []).map(byId).filter(Boolean);
-// tags: words/notes placed on the board; ink: the drawing as an image
+// tags: words/notes placed on the board; ops: every stroke and shape as vectors; ink: an older drawing kept only as an image
 let sk = { tags: [], ink: null }; try { sk = Object.assign(sk, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-const save = () => { sk.ink = cv.toDataURL(); sk.inkD = devicePixelRatio || 1; try { localStorage.setItem(KEY, JSON.stringify(sk)); } catch (e) {} };
+let inkPending = !!sk.ink;
+const save = () => { sk.ops = ops; if (!inkPending) { sk.ink = base ? base.src : null; sk.inkD = base ? base.d : undefined; }
+  try { localStorage.setItem(KEY, JSON.stringify(sk, (k, v) => typeof v === 'number' && k !== 'inkD' && !Number.isInteger(v) ? Math.round(v * 10) / 10 : v)); } catch (e) {} };
 
 // ---------- side: what was carried over from the map ----------
 const side = $('#side');
@@ -112,16 +120,20 @@ function doodle(s){
   }
   cx.stroke();
 }
-function repaint(){ cx.clearRect(0, 0, innerWidth, innerHeight); cx.globalCompositeOperation = 'source-over';
-  if (base) cx.drawImage(base, 0, 0, base.width / base.d, base.height / base.d); ops.forEach(drawOp); drawTags(); save(); }
+function paint(){ cx.clearRect(0, 0, innerWidth, innerHeight); cx.globalCompositeOperation = 'source-over';
+  if (base) cx.drawImage(base, 0, 0, base.width / base.d, base.height / base.d); ops.forEach(drawOp); showSel(); }
+function repaint(){ paint(); drawTags(); save(); }
 function fit(){ const d = DPR(); cv.width = innerWidth * d; cv.height = innerHeight * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineCap = cx.lineJoin = 'round'; }
 fit(); addEventListener('resize', () => { fit(); repaint(); });
-if (sk.ink) { const im = new Image(); im.onload = () => { im.d = sk.inkD || DPR(); base = im; repaint(); }; im.src = sk.ink; }
+ops.push(...(sk.ops || []));
+if (sk.ink) { const im = new Image(); im.onload = () => { im.d = sk.inkD || DPR(); base = im; inkPending = false; repaint(); }; im.onerror = () => { inkPending = false; }; im.src = sk.ink; }
 
 // ---------- undo / redo: each step remembers the op count, the tags and the base ----------
-function snap(){ past.push({ n: ops.length, tags: JSON.stringify(sk.tags), base }); if (past.length > 80) past.shift(); future.length = 0; }
-function undo(){ const s = past.pop(); if (!s) return; future.push({ tail: ops.slice(s.n), tags: JSON.stringify(sk.tags), base }); ops.length = s.n; sk.tags = JSON.parse(s.tags); base = s.base; repaint(); }
-function redo(){ const f = future.pop(); if (!f) return; past.push({ n: ops.length, tags: JSON.stringify(sk.tags), base }); ops.push(...f.tail); sk.tags = JSON.parse(f.tags); base = f.base; repaint(); }
+const state = () => ({ ops: ops.slice(), tags: JSON.stringify(sk.tags), base });
+const restore = st => { ops.splice(0, ops.length, ...st.ops); sk.tags = JSON.parse(st.tags); base = st.base; sel = null; repaint(); };
+function snap(){ past.push(state()); if (past.length > 80) past.shift(); future.length = 0; }
+function undo(){ const st = past.pop(); if (!st) return; future.push(state()); restore(st); }
+function redo(){ const st = future.pop(); if (!st) return; past.push(state()); restore(st); }
 addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.target.isContentEditable) return;
   const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); } });
 
@@ -205,7 +217,7 @@ console.assert((() => { const ring = (f, n = 40) => Array.from({ length: n + 1 }
   return hp?.k === 'poly' && hp.pts.length === 6 && tp?.k === 'poly' && tp.pts.length === 3 && recognize(c)?.k === 'ellipse' && recognize(r)?.k === 'rect' && recognize(l)?.k === 'line' && recognize(s) === null; })(), 'shape self-check');
 
 cv.addEventListener('pointerdown', e => {
-  if (tool === 'text') return;   // notes are made on click, after the mouse has settled focus
+  if (tool === 'text' || tool === 'select') return;   // notes are made on click, after the mouse has settled focus
   cv.setPointerCapture(e.pointerId); snap();
   const p = { x: e.clientX, y: e.clientY, w: 2.4 }; stroke = { tool, pts: [p] }; ops.push(stroke);
 });
@@ -216,8 +228,57 @@ cv.addEventListener('pointermove', e => { if (!stroke) return;
 cv.addEventListener('pointerup', e => { if (!stroke) return; const s = stroke; stroke = null;
   const last = s.pts[s.pts.length - 1], end = { x: e.clientX, y: e.clientY, w: last.w }; seg(s, last, end); s.pts.push(end);
   const shape = fix !== 'off' && s.tool === 'pen' && recognize(s.pts);
-  if (shape) { s.shape = Object.assign(shape, { style: fix, seed: 1 + Math.floor(Math.random() * 2147483645) }); repaint(); } else save(); });
+  if (shape) { s.shape = Object.assign(shape, { style: fix, seed: 1 + Math.floor(Math.random() * 2147483645) }); s.pts = []; repaint(); } else save(); });
 cv.addEventListener('click', e => { if (tool === 'text') addTag(e.clientX, e.clientY); });
+
+let sel = null, drag = null;
+const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
+const inPoly = (p, v) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) if ((v[i].y > p.y) !== (v[j].y > p.y) && p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x) c = !c; return c; };
+const corners = s => s.k === 'poly' ? s.pts : [{ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y }, { x: s.x + s.w, y: s.y + s.h }, { x: s.x, y: s.y + s.h }];
+function bbox(o){ const s = o.shape, pts = !s ? o.pts : s.k === 'line' ? [s.a, s.b] : corners(s);
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; }
+function hits(o, p){ const T = 8, s = o.shape;   // closed shapes can be grabbed anywhere inside, lines near the ink
+  if (o.tool === 'erase') return false;
+  if (!s) return o.pts.some((q, i) => i && segD(p, o.pts[i - 1], q) < T + q.w / 2);
+  if (s.k === 'line') return segD(p, s.a, s.b) < T;
+  if (s.k === 'ellipse') return Math.hypot((p.x - s.x - s.w / 2) / (s.w / 2 + T), (p.y - s.y - s.h / 2) / (s.h / 2 + T)) <= 1;
+  const v = corners(s); return inPoly(p, v) || v.some((a, i) => segD(p, a, v[(i + 1) % v.length]) < T); }
+const pick = p => { for (let i = ops.length - 1; i >= 0; i--) if (hits(ops[i], p)) return i; return null; };
+function moved(o, f){   // a new op with every point passed through f
+  const P = p => ({ ...p, ...f(p) }); if (!o.shape) return { ...o, pts: o.pts.map(P) };
+  const s = o.shape, n = { ...s };
+  if (s.k === 'line') { n.a = P(s.a); n.b = P(s.b); }
+  if (s.k === 'poly') n.pts = s.pts.map(P);
+  if (s.k === 'rect' || s.k === 'ellipse') { const a = P({ x: s.x, y: s.y }), b = P({ x: s.x + s.w, y: s.y + s.h }); Object.assign(n, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); }
+  return { ...o, shape: n };
+}
+console.assert((() => { const o = { shape: { k: 'ellipse', x: 0, y: 0, w: 100, h: 50 } }, m = moved(o, p => ({ x: p.x * 2 + 10, y: p.y + 5 })).shape;
+  return m.x === 10 && m.w === 200 && m.y === 5 && m.h === 50 && hits(o, { x: 50, y: 25 }) && !hits(o, { x: 120, y: 25 }) && o.shape.w === 100; })(), 'select self-check');
+const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+const selBox = $('#sel'); selBox.innerHTML = HANDLES.map(([hx, hy]) => `<i data-h="${hx},${hy}" style="left:${(hx + 1) * 50}%;top:${(hy + 1) * 50}%;cursor:${hx * hy > 0 ? 'nwse' : hx * hy < 0 ? 'nesw' : hx ? 'ew' : 'ns'}-resize"></i>`).join('');
+function showSel(){ const o = sel != null && ops[sel]; selBox.classList.toggle('on', !!o); if (!o) return; const b = bbox(o), pad = 6;
+  Object.assign(selBox.style, { left: b.x - pad + 'px', top: b.y - pad + 'px', width: b.w + pad * 2 + 'px', height: b.h + pad * 2 + 'px' }); }
+cv.addEventListener('pointerdown', e => { if (tool !== 'select') return; const p = { x: e.clientX, y: e.clientY };
+  sel = pick(p); showSel(); if (sel == null) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {} drag = { mode: 'move', orig: ops[sel], sx: p.x, sy: p.y, done: false }; });
+selBox.addEventListener('pointerdown', e => { const h = e.target.dataset.h; if (!h || sel == null) return; e.stopPropagation(); try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+  const [hx, hy] = h.split(',').map(Number), b = bbox(ops[sel]);
+  drag = { mode: 'size', hx, hy, orig: ops[sel], b, ax: hx > 0 ? b.x : b.x + b.w, ay: hy > 0 ? b.y : b.y + b.h, done: false }; });
+addEventListener('pointermove', e => {
+  if (tool === 'select' && !drag) board.classList.toggle('over', pick({ x: e.clientX, y: e.clientY }) != null);
+  if (!drag) return; if (!drag.done) { drag.done = true; snap(); }
+  let f;
+  if (drag.mode === 'move') { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; f = p => ({ x: p.x + dx, y: p.y + dy }); }
+  else { const { hx, hy, b, ax, ay } = drag, safe = v => Math.abs(v) < .05 ? Math.sign(v || 1) * .05 : v;
+    let sx = hx ? safe((e.clientX - ax) / ((hx > 0 ? b.x + b.w : b.x) - ax || 1)) : 1, sy = hy ? safe((e.clientY - ay) / ((hy > 0 ? b.y + b.h : b.y) - ay || 1)) : 1;
+    if (e.shiftKey) { const k = Math.max(hx ? Math.abs(sx) : 0, hy ? Math.abs(sy) : 0); sx = Math.sign(sx) * k; sy = Math.sign(sy) * k; }
+    f = p => ({ x: ax + (p.x - ax) * sx, y: ay + (p.y - ay) * sy }); }
+  ops[sel] = moved(drag.orig, f); paint(); });
+addEventListener('pointerup', () => { if (!drag) return; const d = drag.done; drag = null; if (d) save(); });
+addEventListener('keydown', e => { if (e.target.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel != null) { e.preventDefault(); snap(); ops.splice(sel, 1); sel = null; repaint(); }
+  if (e.key === 'Escape') { sel = null; showSel(); }
+  const t = { v: 'select', p: 'pen', e: 'erase', t: 'text' }[e.key.toLowerCase()]; if (t) document.querySelector(`[data-t="${t}"]`).click(); });
 
 // ---------- tags: move by dragging, double-click to edit, empty text removes ----------
 function addTag(x, y){ snap(); const t = { id: Math.random().toString(36).slice(2, 9), text: '', x, y, note: true }; sk.tags.push(t); drawTags(); edit(t.id, true); }
@@ -240,8 +301,9 @@ board.addEventListener('keydown', e => { if (e.target.closest('.tag') && (e.key 
 
 // ---------- toolbar ----------
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tool = b.dataset.t;
-  document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); });
-$('#wipe').onclick = () => { snap(); ops.length = 0; base = null; sk.tags = sk.tags.filter(t => t.from); repaint(); };   // Ctrl+Z brings it back
+  document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); board.classList.toggle('select', tool === 'select');
+  if (tool !== 'select') { sel = null; showSel(); } });
+$('#wipe').onclick = () => { snap(); ops.length = 0; base = null; sel = null; sk.tags = sk.tags.filter(t => t.from); repaint(); };   // Ctrl+Z brings it back
 $('#undo').onclick = undo;
 const FIX = { doodle: ['보정 · 낙서', '모양을 알아보고 손으로 휙 그린 느낌으로'], clean: ['보정 · 반듯', '모양을 알아보고 자로 댄 듯 반듯하게'], off: ['보정 끔', '그린 그대로'] };
 const showFix = () => { const b = $('#fix'); b.textContent = FIX[fix][0]; b.title = FIX[fix][1] + ' (누르면 바뀌어요)'; b.setAttribute('aria-pressed', fix !== 'off'); };
@@ -254,7 +316,7 @@ $('#png').onclick = () => {
   for (const t of sk.tags) { o.font = `${t.note ? 500 : 700} ${t.note ? 15 : 17}px Pretendard, "Malgun Gothic", sans-serif`; o.fillText(t.text, t.x, t.y); }
   const a = document.createElement('a'); a.download = 'deepfield-sketch.png'; a.href = out.toDataURL('image/png'); a.click();
 };
-drawTags(); try { localStorage.setItem(KEY, JSON.stringify(sk)); } catch (e) {}   // not save(): the saved ink may still be loading
+repaint();
 }
 </script>
 </body>
