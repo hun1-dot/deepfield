@@ -19,6 +19,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 #brand a{color:var(--dim);font-size:12px;margin-left:10px}
 #tools{position:fixed;right:28px;top:22px;display:flex;gap:8px;z-index:3;opacity:0;transition:opacity .2s}
 #tools:hover,#tools:focus-within{opacity:1}
+#tools #sketch{opacity:1}#tools{opacity:1}#tools button:not(#sketch){opacity:0;transition:opacity .2s}#tools:hover button,#tools:focus-within button{opacity:1}
 #path{position:fixed;left:50%;top:22px;transform:translateX(-50%);max-width:calc(100vw - 520px);display:flex;gap:8px;align-items:center;z-index:3;white-space:nowrap;overflow:hidden}
 #path span{font-weight:600}#path i{font-style:normal;color:var(--dim)}
 #stage{position:fixed;inset:0;cursor:grab;touch-action:none}
@@ -106,7 +107,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 <div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
 <div id="brand"><b>DEEPFIELD MAP</b><a href="./">← 점 구름</a></div>
 <div id="path" aria-live="polite"></div>
-<div id="tools"><button id="tidy">정렬</button><button id="copy">글로 복사</button><button id="reset">새로 시작</button></div>
+<div id="tools"><button id="tidy">정렬</button><button id="copy">글로 복사</button><button id="reset">새로 시작</button><button id="sketch">스케치</button></div>
 <aside id="card" aria-live="polite"></aside>
 <div id="drawer"></div>
 <div id="bar">
@@ -607,6 +608,7 @@ addEventListener('pointermove', e => {
   drag.on = true; n.ox = drag.ox + dx / cam.z; n.oy = drag.oy + dy / cam.z; layout(); updateFrags(); stage.classList.add('drag');
 });
 addEventListener('pointerup', () => { if (drag?.on) { justDragged = true; setTimeout(() => justDragged = false, 0); render(); } drag = null; stage.classList.remove('drag'); });
+$('#sketch').onclick = () => { save(); location.href = 'sketch.html'; };
 $('#tidy').onclick = () => { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); render(); updateFrags(); toast('제자리로 정렬했어요'); };
 stage.addEventListener('wheel', e => { e.preventDefault(); const z = Math.min(2, Math.max(.4, cam.z * Math.exp(-e.deltaY * .0015)));
   cam.x = e.clientX - (e.clientX - cam.x) * z / cam.z; cam.y = e.clientY - (e.clientY - cam.y) * z / cam.z; cam.z = z; applyCam(); }, { passive: false });
