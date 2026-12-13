@@ -193,8 +193,7 @@ function redo(){ const st = future.pop(); if (!st) return; past.push(state()); r
 addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.target.isContentEditable) return;
   const k = e.key.toLowerCase(); if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); } });
 
-// ---------- correction: smooth the hand, and snap a rough line / circle / box to a clean one ----------
-// ---------- polygon: find the corners of a closed stroke, fit a straight line to each side, meet the lines at sharp corners ----------
+// ---------- even spacing along a stroke (used by smoothing) ----------
 function resample(p, N){
   const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y));
   const total = L[L.length - 1], out = []; let j = 1;
@@ -202,75 +201,6 @@ function resample(p, N){
     const f = (t - L[j - 1]) / ((L[j] - L[j - 1]) || 1); out.push({ x: p[j - 1].x + (p[j].x - p[j - 1].x) * f, y: p[j - 1].y + (p[j].y - p[j - 1].y) * f }); }
   return out;
 }
-function fitLine(pts){   // least-squares line through points: centre + direction
-  const mx = pts.reduce((s, q) => s + q.x, 0) / pts.length, my = pts.reduce((s, q) => s + q.y, 0) / pts.length;
-  let sxx = 0, syy = 0, sxy = 0; for (const q of pts) { sxx += (q.x - mx) ** 2; syy += (q.y - my) ** 2; sxy += (q.x - mx) * (q.y - my); }
-  const a = Math.atan2(2 * sxy, sxx - syy) / 2; return { x: mx, y: my, dx: Math.cos(a), dy: Math.sin(a) };
-}
-function meet(l1, l2){ const den = l1.dx * l2.dy - l1.dy * l2.dx; if (Math.abs(den) < .15) return null;
-  const t = ((l2.x - l1.x) * l2.dy - (l2.y - l1.y) * l2.dx) / den; return { x: l1.x + l1.dx * t, y: l1.y + l1.dy * t }; }
-function polygonOf(p){
-  // cut the overshoot where the pen crossed back past the start
-  let cut = p.length - 1, best = Infinity; for (let i = Math.floor(p.length * .75); i < p.length; i++) { const d = Math.hypot(p[i].x - p[0].x, p[i].y - p[0].y); if (d < best) { best = d; cut = i; } }
-  const N = 72, K = 5, q = resample([...p.slice(0, cut + 1), p[0]], N);
-  const turn = i => { const a = q[(i - K + N) % N], b = q[i], c = q[(i + K) % N];
-    const t = Math.atan2(c.y - b.y, c.x - b.x) - Math.atan2(b.y - a.y, b.x - a.x); return Math.abs(((t + 3 * Math.PI) % (2 * Math.PI)) - Math.PI); };
-  const T = q.map((_, i) => turn(i)), cs = [], at = i => T[(i + N) % N];
-  // a corner is a clear bend with flatter stretches either side; a circle bends evenly, so its bumps are shallow
-  for (let i = 0; i < N; i++) { if (T[i] < .44) continue; let peak = true, low = Infinity;
-    for (let d = 1; d <= K; d++) { if (at(i - d) > T[i] || at(i + d) >= T[i]) peak = false; low = Math.min(low, at(i - d - K), at(i + d + K)); }
-    if (peak && T[i] - low > .26) cs.push(i); }
-  // a very round corner can hide: if the others are evenly spaced and one gap is two or three spacings wide, put corners back in it
-  if (cs.length >= 3) { const gaps = cs.map((c, k) => (cs[(k + 1) % cs.length] - c + N) % N), med = [...gaps].sort((x, y) => x - y)[gaps.length >> 1], add = [];
-    gaps.forEach((g, k) => { const m = Math.round(g / med); if (m >= 2 && m <= 3 && Math.abs(g / med - m) < .3) for (let t = 1; t < m; t++) add.push((cs[k] + Math.round(g * t / m)) % N); });
-    if (add.length) { cs.push(...add); cs.sort((x, y) => x - y); } }
-  if (cs.length < 3 || cs.length > 8) return null;
-  const sides = cs.map((c, k) => { const e = cs[(k + 1) % cs.length], pts = []; const gap = (e - c + N) % N, m = gap > 2 * K + 2 ? K : 1; for (let i = (c + m) % N; i !== (e - m + 1 + N) % N; i = (i + 1) % N) pts.push(q[i]); return pts.length >= 2 ? pts : [q[c], q[e]]; });   // skip the rounded bit at each corner
-  const lines = sides.map(fitLine);
-  let v = lines.map((l, k) => meet(lines[(k - 1 + lines.length) % lines.length], l) || q[cs[k]]);
-  const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
-  const polyErr = q.reduce((s, p) => s + Math.min(...v.map((a, k) => segD(p, a, v[(k + 1) % v.length]))), 0) / N;
-  const xs = q.map(p => p.x), ys = q.map(p => p.y), x0 = Math.min(...xs), y0 = Math.min(...ys), rw = (Math.max(...xs) - x0) / 2, rh = (Math.max(...ys) - y0) / 2;
-  const ellErr = q.reduce((s, p) => s + Math.abs(Math.hypot((p.x - x0 - rw) / rw, (p.y - y0 - rh) / rh) - 1), 0) / N * (rw + rh) / 2;
-  if (!(polyErr < ellErr * 1.35)) return null;   // corners were already found, so a slightly looser fit is fine
-  // near-equal sides: even them out into a regular shape stretched to the same box, upright if it was nearly so
-  const n = v.length, len = v.map((a, k) => Math.hypot(v[(k + 1) % n].x - a.x, v[(k + 1) % n].y - a.y)), ml = len.reduce((s, x) => s + x, 0) / n;
-  if (n >= 5 && Math.sqrt(len.reduce((s, x) => s + (x - ml) ** 2, 0) / n) / ml < .22) {
-    const cx = v.reduce((s, a) => s + a.x, 0) / n, cy = v.reduce((s, a) => s + a.y, 0) / n, step = 2 * Math.PI / n;
-    let rot = Math.atan2(v[0].y - cy, v[0].x - cx);
-    for (const up of [-Math.PI / 2, -Math.PI / 2 + step / 2]) { const off = ((rot - up) % step + step * 1.5) % step - step / 2; if (Math.abs(off) < .2) { rot -= off; break; } }
-    const u = Array.from({ length: n }, (_, k) => ({ x: Math.cos(rot + k * step), y: Math.sin(rot + k * step) }));
-    const span = (arr, key) => Math.max(...arr.map(a => a[key])) - Math.min(...arr.map(a => a[key]));
-    const sx = span(v, 'x') / span(u, 'x'), sy = span(v, 'y') / span(u, 'y');
-    const ux = (Math.max(...u.map(a => a.x)) + Math.min(...u.map(a => a.x))) / 2, uy = (Math.max(...u.map(a => a.y)) + Math.min(...u.map(a => a.y))) / 2;
-    const bx = (Math.max(...v.map(a => a.x)) + Math.min(...v.map(a => a.x))) / 2, by = (Math.max(...v.map(a => a.y)) + Math.min(...v.map(a => a.y))) / 2;
-    v = u.map(a => ({ x: bx + (a.x - ux) * sx, y: by + (a.y - uy) * sy }));
-  }
-  return v;
-}
-
-function recognize(p){
-  if (p.length < 6) return null;
-  const xs = p.map(q => q.x), ys = p.map(q => q.y), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
-  const a = p[0], b = p[p.length - 1], d = Math.hypot(b.x - a.x, b.y - a.y);
-  if (d > 30) { const dev = Math.max(...p.map(q => Math.abs((b.x - a.x) * (a.y - q.y) - (a.x - q.x) * (b.y - a.y)) / d)); if (dev < Math.max(5, d * .06)) return { k: 'line', a, b }; }
-  if (Math.min(w, h) < 20 || d > .3 * Math.max(w, h)) return null;   // not closed: leave it as drawn
-  const mean = f => p.reduce((s, q) => s + f(q), 0) / p.length;
-  const ell = mean(q => Math.abs(Math.hypot((q.x - x - w / 2) / (w / 2), (q.y - y - h / 2) / (h / 2)) - 1));
-  const box = mean(q => Math.min(q.x - x, x + w - q.x, q.y - y, y + h - q.y)) / (Math.min(w, h) / 2);
-  if (box < .1 && box < ell) return { k: 'rect', x, y, w, h };
-  const poly = polygonOf(p); if (poly) return { k: 'poly', pts: poly };
-  if (ell < .14) return { k: 'ellipse', x, y, w, h };
-  return null;
-}
-console.assert((() => { const ring = (f, n = 40) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
-  const c = ring(t => ({ x: 100 + 50 * Math.cos(t * 6.283), y: 100 + 50 * Math.sin(t * 6.283) }));
-  const r = [...ring(t => ({ x: t * 100, y: 0 }), 10), ...ring(t => ({ x: 100, y: t * 60 }), 10), ...ring(t => ({ x: 100 - t * 100, y: 60 }), 10), ...ring(t => ({ x: 0, y: 60 - t * 60 }), 10)];
-  const l = ring(t => ({ x: t * 200, y: t * 80 + (t * 37 % 1) * 3 }), 20), s = ring(t => ({ x: t * 200, y: 60 * Math.sin(t * 6.283) }));
-  const hex = ring(t => { const k = Math.floor(t * 6) % 6, f = t * 6 - Math.floor(t * 6), A = -Math.PI / 2 + k * Math.PI / 3, B = A + Math.PI / 3; return { x: 300 + 90 * (Math.cos(A) + (Math.cos(B) - Math.cos(A)) * f), y: 200 + 90 * (Math.sin(A) + (Math.sin(B) - Math.sin(A)) * f) }; }, 120);
-  const tri = ring(t => { const k = Math.floor(t * 3) % 3, f = t * 3 - Math.floor(t * 3), P = [[0, 100], [60, 0], [120, 100]], a = P[k], b = P[(k + 1) % 3]; return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f }; }, 60);
-  const hp = recognize(hex), tp = recognize(tri);
-  return hp?.k === 'poly' && hp.pts.length === 6 && tp?.k === 'poly' && tp.pts.length === 3 && recognize(c)?.k === 'ellipse' && recognize(r)?.k === 'rect' && recognize(l)?.k === 'line' && recognize(s) === null; })(), 'shape self-check');
 
 cv.addEventListener('pointerdown', e => {
   if (tool !== 'pen' && tool !== 'erase') return;   // other tools have their own handlers; notes are made on click
@@ -305,8 +235,6 @@ cv.addEventListener('pointermove', e => { if (!stroke) return;
   const evs = e.getCoalescedEvents?.() || []; (evs.length ? evs : [e]).forEach(addPoint); });
 cv.addEventListener('pointerup', e => { if (!stroke) return; const s = stroke; stroke = null;
   const last = s.pts[s.pts.length - 1], end = { x: e.clientX, y: e.clientY, w: last.w }; seg(s, last, end); s.pts.push(end);
-  const shape = fix !== 'off' && s.tool === 'pen' && recognize(s.pts);
-  if (shape) { s.shape = Object.assign(shape, { style: fix, seed: 1 + Math.floor(Math.random() * 2147483645) }); s.pts = []; repaint(); return; }
   const t = fix !== 'off' && s.tool === 'pen' && tidy(s.pts);
   if (t) { s.pts = t; s.tidy = true; repaint(); } else save(); });
 cv.addEventListener('click', e => { if (tool === 'text') addTag(e.clientX, e.clientY); });
@@ -446,7 +374,7 @@ function placeIcon(name, x = innerWidth * .55 + (Math.random() - .5) * 120, y = 
   document.querySelector('[data-t="select"]').click(); sel = ops.length - 1; repaint(); }   // land selected, ready to move or resize
 board.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/x-icon')) e.preventDefault(); });
 board.addEventListener('drop', e => { const n = e.dataTransfer.getData('text/x-icon'); if (n) { e.preventDefault(); placeIcon(n, e.clientX, e.clientY); } });
-const FIX = { doodle: ['보정 · 낙서', '모양을 알아보고 손으로 휙 그린 느낌으로'], clean: ['보정 · 반듯', '모양을 알아보고 자로 댄 듯 반듯하게'], off: ['보정 끔', '그린 그대로'] };
+const FIX = { doodle: ['보정 · 낙서', '펜 선은 매끄럽게, 네모·원·화살표는 손으로 그린 느낌으로'], clean: ['보정 · 반듯', '펜 선은 매끄럽게, 네모·원·화살표는 반듯하게'], off: ['보정 끔', '펜 선을 그린 그대로'] };
 const showFix = () => { const b = $('#fix'); b.textContent = FIX[fix][0]; b.title = FIX[fix][1] + ' (누르면 바뀌어요)'; b.setAttribute('aria-pressed', fix !== 'off'); };
 $('#fix').onclick = () => { fix = sk.fix = { doodle: 'clean', clean: 'off', off: 'doodle' }[fix]; showFix(); save(); };
 showFix();
