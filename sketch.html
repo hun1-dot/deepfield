@@ -17,8 +17,22 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #brand{position:fixed;left:28px;top:24px;z-index:3}
 #brand b{font-size:13px;letter-spacing:.32em}
 #brand a{color:var(--dim);font-size:12px;margin-left:10px}
-#tools{position:fixed;left:50%;top:18px;transform:translateX(-50%);display:flex;gap:6px;z-index:3;background:#fffffff0;padding:4px;border-radius:999px}
-#tools button{white-space:nowrap;padding:6px 11px}
+#tools{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:4px;z-index:3;background:#fffffff2;padding:5px;border:1px solid var(--line);border-radius:999px}
+#tools button,#acts button{white-space:nowrap;padding:6px 11px}
+#tools button{border-color:transparent}#tools button kbd{font:inherit;font-size:10.5px;color:var(--dim);margin-left:4px}
+#tools button[aria-pressed=true] kbd{color:#ffffffa0}
+#tools .gap{width:1px;background:var(--line);margin:4px 3px}
+#acts{position:fixed;right:24px;top:18px;display:flex;gap:6px;z-index:3}
+#icons{position:fixed;right:24px;top:64px;bottom:80px;width:270px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;z-index:3;display:none}
+#icons.on{display:block}
+#icons input{width:100%;font:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none}
+#icons h5{font-size:13px;font-weight:700;margin:14px 0 6px}
+#icons .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#icons .grid button{border-radius:8px;padding:8px;background:#fff;cursor:grab;border-color:transparent}
+#icons .grid button:hover{border-color:var(--line)}
+#icons .grid img{width:32px;height:32px;display:block;margin:auto;pointer-events:none}
+#board.place .tag{pointer-events:none}
+#sel.bare i{display:none}
 #side{position:fixed;left:28px;top:70px;bottom:24px;width:230px;overflow:auto;z-index:3}
 #side h4{font-size:15px;font-weight:800;margin-top:12px}
 #side .trail{font-size:11.5px;color:var(--dim)}
@@ -42,16 +56,25 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 <div id="board"><canvas id="cv" aria-label="스케치 판"></canvas><div id="sel"></div></div>
 <div id="brand"><b>DEEPFIELD SKETCH</b><a href="map.html">← 맵으로</a></div>
 <div id="tools" role="toolbar" aria-label="스케치 도구">
-  <button data-t="select" aria-pressed="false" title="그린 것을 눌러 고르고, 끌어서 옮기거나 모서리로 크기 조절 (V)">선택</button>
-  <button data-t="pen" aria-pressed="true" title="P">펜</button>
-  <button data-t="erase" aria-pressed="false">지우개</button>
-  <button data-t="text" aria-pressed="false">글 쓰기</button>
+  <button data-t="select" aria-pressed="false" title="눌러 고르고, 끌어서 옮기거나 손잡이로 크기 조절">선택<kbd>V</kbd></button>
+  <button data-t="pen" aria-pressed="true" title="손으로 긋기 (보정 켜면 매끄럽게)">펜<kbd>P</kbd></button>
+  <span class="gap"></span>
+  <button data-t="box" aria-pressed="false" title="끌어서 네모 (Shift: 정사각형)">네모<kbd>R</kbd></button>
+  <button data-t="oval" aria-pressed="false" title="끌어서 원 (Shift: 정원)">원<kbd>O</kbd></button>
+  <button data-t="arrow" aria-pressed="false" title="끌어서 화살표 — 도형·단어에서 시작하거나 끝나면 붙어서 같이 따라와요">화살표<kbd>A</kbd></button>
+  <button data-t="text" aria-pressed="false" title="판을 눌러 글 쓰기">글<kbd>T</kbd></button>
+  <button id="iconBtn" aria-pressed="false" title="담은 단어의 아이콘을 끌어다 놓기">아이콘<kbd>I</kbd></button>
+  <span class="gap"></span>
+  <button data-t="erase" aria-pressed="false">지우개<kbd>E</kbd></button>
+</div>
+<div id="acts">
   <button id="fix" aria-pressed="true">보정 · 낙서</button>
   <button id="undo" title="Ctrl+Z · 다시 하기 Ctrl+Shift+Z">되돌리기</button>
   <button id="wipe">비우기</button>
   <button id="png">이미지로 저장</button>
 </div>
 <aside id="side"></aside>
+<aside id="icons" aria-label="아이콘"></aside>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -100,6 +123,8 @@ function drawOp(o){
       cx.lineWidth = p[i].w; cx.beginPath(); cx.moveTo(a.x, a.y); cx.quadraticCurveTo(p[i].x, p[i].y, b.x, b.y); cx.stroke(); }
     return; }
   const s = o.shape; cx.globalCompositeOperation = 'source-over'; cx.strokeStyle = '#141414'; cx.lineWidth = 2.4; cx.beginPath();
+  if (s.k === 'icon') { const im = iconImg(s.name); if (im.complete && im.naturalWidth) cx.drawImage(im, s.x, s.y, s.w, s.h); return; }
+  if (s.k === 'arrow') { drawArrow(s); return; }
   if (s.style === 'doodle') { doodle(s); return; }
   if (s.k === 'line') { cx.moveTo(s.a.x, s.a.y); cx.lineTo(s.b.x, s.b.y); }
   if (s.k === 'ellipse') cx.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, Math.PI * 2);
@@ -125,12 +150,38 @@ function doodle(s){
   }
   cx.stroke();
 }
+const imgs = {};
+function iconImg(name){ if (imgs[name]) return imgs[name];
+  const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => paint();   // CORS-clean, so "이미지로 저장" still works
+  im.src = `https://api.iconify.design/${name.replace(':', '/')}.svg?height=256&color=%23141414`; return imgs[name] = im; }
+// an end tied to a shape or word follows it: aim centre to centre, then stop just outside its box
+function targetBox(id){ if (!id) return null;
+  if (id.startsWith('t:')) { const t = sk.tags.find(x => x.id === id.slice(2)); if (!t) return null;
+    cx.font = `${t.note ? 500 : 700} ${t.note ? 15 : 17}px Pretendard, "Malgun Gothic", sans-serif`; const w = cx.measureText(t.text).width + 16; return { x: t.x - w / 2, y: t.y - 13, w, h: 26 }; }
+  const o = ops.find(x => x.id === id); return o && o.shape?.k !== 'arrow' ? bbox(o) : null; }
+function ends(s){
+  const A = targetBox(s.from), B = targetBox(s.to), mid = b => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  const a = A ? mid(A) : s.a, b = B ? mid(B) : s.b;
+  const clip = (p, q, box) => { const dx = q.x - p.x, dy = q.y - p.y; let t = 1;
+    if (dx) t = Math.min(t, (box.w / 2 + 6) / Math.abs(dx)); if (dy) t = Math.min(t, (box.h / 2 + 6) / Math.abs(dy)); return { x: p.x + dx * t, y: p.y + dy * t }; };
+  return [A ? clip(a, b, A) : a, B ? clip(b, a, B) : b];
+}
+function drawArrow(s){
+  const [a, b] = ends(s), dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy); if (L < 2) return;
+  const ux = dx / L, uy = dy / L, head = Math.min(14, L * .35), doodly = s.style === 'doodle';
+  cx.globalCompositeOperation = 'source-over'; cx.strokeStyle = '#141414';
+  if (doodly) doodle({ k: 'line', a, b, seed: s.seed }); else { cx.lineWidth = 2; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
+  cx.lineWidth = doodly ? 1.7 : 2; cx.beginPath();
+  for (const g of [.45, -.45]) { cx.moveTo(b.x, b.y); cx.lineTo(b.x - head * (ux * Math.cos(g) - uy * Math.sin(g)), b.y - head * (uy * Math.cos(g) + ux * Math.sin(g))); }
+  cx.stroke();
+}
 function paint(){ cx.clearRect(0, 0, innerWidth, innerHeight); cx.globalCompositeOperation = 'source-over';
   if (base) cx.drawImage(base, 0, 0, base.width / base.d, base.height / base.d); ops.forEach(drawOp); showSel(); }
 function repaint(){ paint(); drawTags(); save(); }
 function fit(){ const d = DPR(); cv.width = innerWidth * d; cv.height = innerHeight * d; cx.setTransform(d, 0, 0, d, 0, 0); cx.lineCap = cx.lineJoin = 'round'; }
 fit(); addEventListener('resize', () => { fit(); repaint(); });
-ops.push(...(sk.ops || []));
+const uid = () => Math.random().toString(36).slice(2, 9);
+ops.push(...(sk.ops || []).map(o => (o.id ||= uid(), o)));
 if (sk.ink) { const im = new Image(); im.onload = () => { im.d = sk.inkD || DPR(); base = im; inkPending = false; repaint(); }; im.onerror = () => { inkPending = false; }; im.src = sk.ink; }
 
 // ---------- undo / redo: each step remembers the op count, the tags and the base ----------
@@ -222,9 +273,9 @@ console.assert((() => { const ring = (f, n = 40) => Array.from({ length: n + 1 }
   return hp?.k === 'poly' && hp.pts.length === 6 && tp?.k === 'poly' && tp.pts.length === 3 && recognize(c)?.k === 'ellipse' && recognize(r)?.k === 'rect' && recognize(l)?.k === 'line' && recognize(s) === null; })(), 'shape self-check');
 
 cv.addEventListener('pointerdown', e => {
-  if (tool === 'text' || tool === 'select') return;   // notes are made on click, after the mouse has settled focus
+  if (tool !== 'pen' && tool !== 'erase') return;   // other tools have their own handlers; notes are made on click
   cv.setPointerCapture(e.pointerId); snap();
-  const p = { x: e.clientX, y: e.clientY, w: 2.4 }; stroke = { tool, pts: [p] }; ops.push(stroke);
+  const p = { x: e.clientX, y: e.clientY, w: 2.4 }; stroke = { id: uid(), tool, pts: [p] }; ops.push(stroke);
 });
 // ---------- mouse smoothing ----------
 // while drawing: the pen hangs on a short string behind the cursor, so small tremors never reach the paper
@@ -264,12 +315,13 @@ let sel = null, drag = null;
 const segD = (p, a, b) => { const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); };
 const inPoly = (p, v) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) if ((v[i].y > p.y) !== (v[j].y > p.y) && p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x) c = !c; return c; };
 const corners = s => s.k === 'poly' ? s.pts : [{ x: s.x, y: s.y }, { x: s.x + s.w, y: s.y }, { x: s.x + s.w, y: s.y + s.h }, { x: s.x, y: s.y + s.h }];
-function bbox(o){ const s = o.shape, pts = !s ? o.pts : s.k === 'line' ? [s.a, s.b] : corners(s);
+function bbox(o){ const s = o.shape, pts = !s ? o.pts : s.k === 'line' ? [s.a, s.b] : s.k === 'arrow' ? ends(s) : corners(s);
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) }; }
 function hits(o, p){ const T = 8, s = o.shape;   // closed shapes can be grabbed anywhere inside, lines near the ink
   if (o.tool === 'erase') return false;
   if (!s) return o.pts.some((q, i) => i && segD(p, o.pts[i - 1], q) < T + q.w / 2);
   if (s.k === 'line') return segD(p, s.a, s.b) < T;
+  if (s.k === 'arrow') { const [a, b] = ends(s); return segD(p, a, b) < T; }
   if (s.k === 'ellipse') return Math.hypot((p.x - s.x - s.w / 2) / (s.w / 2 + T), (p.y - s.y - s.h / 2) / (s.h / 2 + T)) <= 1;
   const v = corners(s); return inPoly(p, v) || v.some((a, i) => segD(p, a, v[(i + 1) % v.length]) < T); }
 const pick = p => { for (let i = ops.length - 1; i >= 0; i--) if (hits(ops[i], p)) return i; return null; };
@@ -278,14 +330,15 @@ function moved(o, f){   // a new op with every point passed through f
   const s = o.shape, n = { ...s };
   if (s.k === 'line') { n.a = P(s.a); n.b = P(s.b); }
   if (s.k === 'poly') n.pts = s.pts.map(P);
-  if (s.k === 'rect' || s.k === 'ellipse') { const a = P({ x: s.x, y: s.y }), b = P({ x: s.x + s.w, y: s.y + s.h }); Object.assign(n, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); }
+  if (s.k === 'arrow') { const [a, b] = ends(s); n.a = P(a); n.b = P(b); delete n.from; delete n.to; }   // dragging an arrow unhooks it
+  if (s.k === 'rect' || s.k === 'ellipse' || s.k === 'icon') { const a = P({ x: s.x, y: s.y }), b = P({ x: s.x + s.w, y: s.y + s.h }); Object.assign(n, { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) }); }
   return { ...o, shape: n };
 }
 console.assert((() => { const o = { shape: { k: 'ellipse', x: 0, y: 0, w: 100, h: 50 } }, m = moved(o, p => ({ x: p.x * 2 + 10, y: p.y + 5 })).shape;
   return m.x === 10 && m.w === 200 && m.y === 5 && m.h === 50 && hits(o, { x: 50, y: 25 }) && !hits(o, { x: 120, y: 25 }) && o.shape.w === 100; })(), 'select self-check');
 const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 const selBox = $('#sel'); selBox.innerHTML = HANDLES.map(([hx, hy]) => `<i data-h="${hx},${hy}" style="left:${(hx + 1) * 50}%;top:${(hy + 1) * 50}%;cursor:${hx * hy > 0 ? 'nwse' : hx * hy < 0 ? 'nesw' : hx ? 'ew' : 'ns'}-resize"></i>`).join('');
-function showSel(){ const o = sel != null && ops[sel]; selBox.classList.toggle('on', !!o); if (!o) return; const b = bbox(o), pad = 6;
+function showSel(){ const o = sel != null && ops[sel]; selBox.classList.toggle('on', !!o); if (!o) return; selBox.classList.toggle('bare', o.shape?.k === 'arrow'); const b = bbox(o), pad = 6;
   Object.assign(selBox.style, { left: b.x - pad + 'px', top: b.y - pad + 'px', width: b.w + pad * 2 + 'px', height: b.h + pad * 2 + 'px' }); }
 cv.addEventListener('pointerdown', e => { if (tool !== 'select') return; const p = { x: e.clientX, y: e.clientY };
   sel = pick(p); showSel(); if (sel == null) return;
@@ -300,14 +353,33 @@ addEventListener('pointermove', e => {
   if (drag.mode === 'move') { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; f = p => ({ x: p.x + dx, y: p.y + dy }); }
   else { const { hx, hy, b, ax, ay } = drag, safe = v => Math.abs(v) < .05 ? Math.sign(v || 1) * .05 : v;
     let sx = hx ? safe((e.clientX - ax) / ((hx > 0 ? b.x + b.w : b.x) - ax || 1)) : 1, sy = hy ? safe((e.clientY - ay) / ((hy > 0 ? b.y + b.h : b.y) - ay || 1)) : 1;
-    if (e.shiftKey) { const k = Math.max(hx ? Math.abs(sx) : 0, hy ? Math.abs(sy) : 0); sx = Math.sign(sx) * k; sy = Math.sign(sy) * k; }
+    if (e.shiftKey || drag.orig.shape?.k === 'icon') { const k = Math.max(hx ? Math.abs(sx) : 0, hy ? Math.abs(sy) : 0); sx = Math.sign(sx) * k; sy = Math.sign(sy) * k; }
     f = p => ({ x: ax + (p.x - ax) * sx, y: ay + (p.y - ay) * sy }); }
   ops[sel] = moved(drag.orig, f); paint(); });
 addEventListener('pointerup', () => { if (!drag) return; const d = drag.done; drag = null; if (d) save(); });
-addEventListener('keydown', e => { if (e.target.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+function targetAt(p, not){   // a word or a shape under p that an arrow end can hold on to
+  for (const t of sk.tags) { const b = targetBox('t:' + t.id); if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return 't:' + t.id; }
+  for (let i = ops.length - 1; i >= 0; i--) { const o = ops[i]; if (o.id !== not && o.shape?.k !== 'arrow' && hits(o, p)) return o.id; } return null; }
+let make = null;
+cv.addEventListener('pointerdown', e => { if (!['box', 'oval', 'arrow'].includes(tool)) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {} snap();
+  const p = { x: e.clientX, y: e.clientY }, style = fix === 'doodle' ? 'doodle' : 'clean', seed = 1 + Math.floor(Math.random() * 2147483645);
+  const o = { id: uid(), tool: 'pen', pts: [], shape: tool === 'arrow' ? { k: 'arrow', a: p, b: p, from: targetAt(p), style, seed } : { k: tool === 'box' ? 'rect' : 'ellipse', x: p.x, y: p.y, w: 0, h: 0, style, seed } };
+  ops.push(o); make = { o, p }; });
+addEventListener('pointermove', e => { if (!make) return; const { o, p } = make, q = { x: e.clientX, y: e.clientY }, s = o.shape;
+  if (s.k === 'arrow') { s.b = q; s.to = targetAt(q); if (s.to && s.to === s.from) s.to = null; }
+  else { let w = q.x - p.x, h = q.y - p.y; if (e.shiftKey) { const k = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * k; h = Math.sign(h || 1) * k; }
+    Object.assign(s, { x: Math.min(p.x, p.x + w), y: Math.min(p.y, p.y + h), w: Math.abs(w), h: Math.abs(h) }); }
+  paint(); });
+addEventListener('pointerup', () => { if (!make) return; const s = make.o.shape; make = null;
+  const tiny = s.k === 'arrow' ? Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) < 10 && !(s.from && s.to) : s.w < 6 && s.h < 6;
+  if (tiny) { ops.pop(); past.pop(); paint(); } else save(); });   // a click without a drag leaves nothing behind
+
+addEventListener('keydown', e => { if (e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel != null) { e.preventDefault(); snap(); ops.splice(sel, 1); sel = null; repaint(); }
   if (e.key === 'Escape') { sel = null; showSel(); }
-  const t = { v: 'select', p: 'pen', e: 'erase', t: 'text' }[e.key.toLowerCase()]; if (t) document.querySelector(`[data-t="${t}"]`).click(); });
+  const k = e.key.toLowerCase(); if (k === 'i') { $('#iconBtn').click(); return; }
+  const t = { v: 'select', p: 'pen', e: 'erase', t: 'text', r: 'box', o: 'oval', a: 'arrow' }[k]; if (t) document.querySelector(`[data-t="${t}"]`).click(); });
 
 // ---------- tags: move by dragging, double-click to edit, empty text removes ----------
 function addTag(x, y){ snap(); const t = { id: Math.random().toString(36).slice(2, 9), text: '', x, y, note: true }; sk.tags.push(t); drawTags(); edit(t.id, true); }
@@ -320,7 +392,7 @@ function drawTags(){
 let mv = null;
 board.addEventListener('pointerdown', e => { const el = e.target.closest('.tag'); if (!el || el.isContentEditable) return;
   const t = sk.tags.find(x => x.id === el.dataset.id); mv = { t, el, dx: e.clientX - t.x, dy: e.clientY - t.y }; el.setPointerCapture(e.pointerId); });
-board.addEventListener('pointermove', e => { if (!mv) return; if (!mv.moved) { mv.moved = true; snap(); } mv.t.x = e.clientX - mv.dx; mv.t.y = e.clientY - mv.dy; mv.el.style.left = mv.t.x + 'px'; mv.el.style.top = mv.t.y + 'px'; });
+board.addEventListener('pointermove', e => { if (!mv) return; if (!mv.moved) { mv.moved = true; snap(); } mv.t.x = e.clientX - mv.dx; mv.t.y = e.clientY - mv.dy; mv.el.style.left = mv.t.x + 'px'; mv.el.style.top = mv.t.y + 'px'; paint(); });
 board.addEventListener('pointerup', () => { if (mv) { mv = null; save(); } });
 board.addEventListener('dblclick', e => { const el = e.target.closest('.tag'); if (el) edit(el.dataset.id); });
 board.addEventListener('focusout', e => { const el = e.target.closest('.tag'); if (!el) return; el.contentEditable = 'false';
@@ -330,10 +402,50 @@ board.addEventListener('keydown', e => { if (e.target.closest('.tag') && (e.key 
 
 // ---------- toolbar ----------
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tool = b.dataset.t;
-  document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); board.classList.toggle('select', tool === 'select');
+  document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); board.classList.toggle('select', tool === 'select'); board.classList.toggle('place', ['box', 'oval', 'arrow'].includes(tool));
   if (tool !== 'select') { sel = null; showSel(); } });
 $('#wipe').onclick = () => { snap(); ops.length = 0; base = null; sel = null; sk.tags = sk.tags.filter(t => t.from); repaint(); };   // Ctrl+Z brings it back
 $('#undo').onclick = undo;
+const SETS = 'tabler,lucide,ph,mingcute,ri,mdi,material-symbols,healthicons';   // free, permissive sets; line styles first, they read as sketches
+const JOSA = /(으로|에서|에게|로|에|을|를|이|가|은|는|의|와|과|도|들)$/, enCache = {}, iconCache = {};
+async function toEnglish(term){
+  if (/^[a-z0-9 \-]+$/i.test(term)) return term;
+  if (term in enCache) return enCache[term];
+  // whole phrase first, then its words longest first, with Korean particles trimmed (빨래들이 → 빨래)
+  const words = term.split(/\s+/).sort((a, b) => b.length - a.length).flatMap(w => { const a = w.replace(JOSA, ''); return [w, a, a.replace(JOSA, '')]; });
+  for (const t of [...new Set([term, ...words])].filter(Boolean)) {
+    try { const r = await fetch('https://ko.wikipedia.org/w/api.php?' + new URLSearchParams({ action: 'query', prop: 'langlinks', lllang: 'en', titles: t, redirects: 1, format: 'json', formatversion: 2, origin: '*' })).then(r => r.json());
+      const en = r.query?.pages?.[0]?.langlinks?.[0]?.title; if (en) return enCache[term] = en.replace(/\s*\(.*\)$/, ''); } catch (e) {}
+  }
+  return enCache[term] = null;
+}
+async function iconsFor(term){
+  const en = await toEnglish(term); if (!en) return [];
+  return iconCache[en] ||= fetch('https://api.iconify.design/search?' + new URLSearchParams({ query: en, limit: 48, prefixes: SETS })).then(r => r.json()).then(r => {
+    const sets = SETS.split(','), slug = en.toLowerCase().replace(/\s+/g, '-'), rank = i => (i.split(':')[1] === slug ? 0 : 100) + sets.indexOf(i.split(':')[0]);
+    return (r.icons || []).filter(i => !/-(fill|filled|solid|bold|duotone)$/.test(i)).sort((a, b) => rank(a) - rank(b)).slice(0, 12); }).catch(() => []);
+}
+const drawer = $('#icons');
+drawer.innerHTML = '<input id="iq" placeholder="아이콘 찾기 — 단어 입력 후 Enter" aria-label="아이콘 찾기"><div id="iconList"></div><p class="cap" style="margin-top:14px">누르면 판 가운데에, 끌면 놓은 자리에 들어가요 · 아이콘: Iconify 무료 세트</p>';
+async function iconSection(term, top){
+  const sec = document.createElement('section'); sec.innerHTML = '<h5></h5><div class="grid"><span class="cap">찾는 중…</span></div>'; sec.querySelector('h5').textContent = term;
+  top ? $('#iconList').prepend(sec) : $('#iconList').append(sec);
+  const list = await iconsFor(term), g = sec.querySelector('.grid');
+  g.innerHTML = list.length ? '' : '<span class="cap" style="grid-column:1/-1">못 찾았어요 — 더 짧은 단어나 영어로 찾아보세요</span>';
+  for (const name of list) { const b = document.createElement('button'); b.title = name; b.draggable = true;
+    b.innerHTML = `<img alt="" src="https://api.iconify.design/${name.replace(':', '/')}.svg?height=32">`;
+    b.onclick = () => placeIcon(name); b.ondragstart = e => e.dataTransfer.setData('text/x-icon', name); g.appendChild(b); }
+}
+let drawerFilled = false;
+$('#iconBtn').onclick = () => { const on = !drawer.classList.contains('on'); drawer.classList.toggle('on', on); $('#iconBtn').setAttribute('aria-pressed', on);
+  if (on && !drawerFilled) { drawerFilled = true; picked.forEach(n => iconSection(n.text)); }
+  if (on) $('#iq').focus(); };
+$('#iq').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && e.target.value.trim()) { iconSection(e.target.value.trim(), true); e.target.value = ''; } if (e.key === 'Escape') $('#iconBtn').click(); };
+function placeIcon(name, x = innerWidth * .55 + (Math.random() - .5) * 120, y = innerHeight * .48 + (Math.random() - .5) * 120){
+  snap(); const S = 96; ops.push({ id: uid(), tool: 'pen', pts: [], shape: { k: 'icon', name, x: x - S / 2, y: y - S / 2, w: S, h: S } });
+  document.querySelector('[data-t="select"]').click(); sel = ops.length - 1; repaint(); }   // land selected, ready to move or resize
+board.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/x-icon')) e.preventDefault(); });
+board.addEventListener('drop', e => { const n = e.dataTransfer.getData('text/x-icon'); if (n) { e.preventDefault(); placeIcon(n, e.clientX, e.clientY); } });
 const FIX = { doodle: ['보정 · 낙서', '모양을 알아보고 손으로 휙 그린 느낌으로'], clean: ['보정 · 반듯', '모양을 알아보고 자로 댄 듯 반듯하게'], off: ['보정 끔', '그린 그대로'] };
 const showFix = () => { const b = $('#fix'); b.textContent = FIX[fix][0]; b.title = FIX[fix][1] + ' (누르면 바뀌어요)'; b.setAttribute('aria-pressed', fix !== 'off'); };
 $('#fix').onclick = () => { fix = sk.fix = { doodle: 'clean', clean: 'off', off: 'doodle' }[fix]; showFix(); save(); };
@@ -343,7 +455,8 @@ $('#png').onclick = () => {
   const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
   o.scale(d, d); o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillStyle = '#141414';
   for (const t of sk.tags) { o.font = `${t.note ? 500 : 700} ${t.note ? 15 : 17}px Pretendard, "Malgun Gothic", sans-serif`; o.fillText(t.text, t.x, t.y); }
-  const a = document.createElement('a'); a.download = 'deepfield-sketch.png'; a.href = out.toDataURL('image/png'); a.click();
+  const a = document.createElement('a'); a.download = 'deepfield-sketch.png';
+  try { a.href = out.toDataURL('image/png'); } catch (e) { alert('아이콘 하나가 저장을 막았어요 — 새로고침 후 다시 해보세요'); return; } a.click();
 };
 repaint();
 }
