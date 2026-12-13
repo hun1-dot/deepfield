@@ -93,7 +93,12 @@ const DPR = () => devicePixelRatio || 1;
 function seg(o, a, b){ cx.globalCompositeOperation = o.tool === 'erase' ? 'destination-out' : 'source-over'; cx.strokeStyle = '#141414';
   cx.lineWidth = o.tool === 'erase' ? 26 : b.w; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke(); }
 function drawOp(o){
-  if (!o.shape) { for (let i = 1; i < o.pts.length; i++) seg(o, o.pts[i - 1], o.pts[i]); return; }
+  if (!o.shape) { const p = o.pts; if (!o.tidy || p.length < 3) { for (let i = 1; i < p.length; i++) seg(o, p[i - 1], p[i]); return; }
+    const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    cx.globalCompositeOperation = 'source-over'; cx.strokeStyle = '#141414';
+    for (let i = 1; i < p.length - 1; i++) { const a = i === 1 ? p[0] : mid(p[i - 1], p[i]), b = i === p.length - 2 ? p[p.length - 1] : mid(p[i], p[i + 1]);
+      cx.lineWidth = p[i].w; cx.beginPath(); cx.moveTo(a.x, a.y); cx.quadraticCurveTo(p[i].x, p[i].y, b.x, b.y); cx.stroke(); }
+    return; }
   const s = o.shape; cx.globalCompositeOperation = 'source-over'; cx.strokeStyle = '#141414'; cx.lineWidth = 2.4; cx.beginPath();
   if (s.style === 'doodle') { doodle(s); return; }
   if (s.k === 'line') { cx.moveTo(s.a.x, s.a.y); cx.lineTo(s.b.x, s.b.y); }
@@ -221,14 +226,38 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId); snap();
   const p = { x: e.clientX, y: e.clientY, w: 2.4 }; stroke = { tool, pts: [p] }; ops.push(stroke);
 });
+// ---------- mouse smoothing ----------
+// while drawing: the pen hangs on a short string behind the cursor, so small tremors never reach the paper
+const STRING = 6;
+// after drawing: even out the spacing, average away what wobble is left, and taper both ends like a pen lifting off
+function tidy(raw){
+  const len = raw.reduce((s, p, i) => i ? s + Math.hypot(p.x - raw[i - 1].x, p.y - raw[i - 1].y) : 0, 0);
+  if (raw.length < 4 || len < 12) return null;
+  const W = raw.reduce((s, p) => s + p.w, 0) / raw.length, step = 3;
+  let q = [...resample(raw, Math.max(4, Math.round(len / step))), raw[raw.length - 1]];
+  for (let pass = 0; pass < 2; pass++) q = q.map((p, i) => { const k = Math.min(2, i, q.length - 1 - i); if (!k) return p;   // ends stay where the pen touched
+    let x = 0, y = 0; for (let d = -k; d <= k; d++) { x += q[i + d].x; y += q[i + d].y; } return { x: x / (2 * k + 1), y: y / (2 * k + 1) }; });
+  const taper = Math.min(15, len / 4);
+  return q.map((p, i) => ({ x: p.x, y: p.y, w: W * (.4 + .6 * Math.min(1, Math.min(i, q.length - 1 - i) * step / taper)) }));
+}
+console.assert((() => { const zig = Array.from({ length: 80 }, (_, i) => ({ x: i * 2, y: (i % 2 ? 2 : -2), w: 2.4 })), t = tidy(zig);
+  const wob = a => a.reduce((s, p, i) => i > 1 ? s + Math.abs(p.y - 2 * a[i - 1].y + a[i - 2].y) : s, 0) / a.length;
+  return t && wob(t) < wob(zig) / 4 && t[0].w < t[t.length >> 1].w && t[0].x === 0 && t[t.length - 1].x === 158; })(), 'tidy self-check');
+function addPoint(e){
+  const last = stroke.pts[stroke.pts.length - 1], steady = fix !== 'off' && stroke.tool === 'pen';
+  let x = e.clientX, y = e.clientY;
+  if (steady) { const dx = x - last.x, dy = y - last.y, d = Math.hypot(dx, dy); if (d <= STRING) return; x = last.x + dx * (d - STRING) / d; y = last.y + dy * (d - STRING) / d; }
+  const p = { x, y, w: 2.4 * (e.pressure > 0 && e.pointerType === 'pen' ? e.pressure * 1.6 : 1) };
+  seg(stroke, last, p); stroke.pts.push(p);
+}
 cv.addEventListener('pointermove', e => { if (!stroke) return;
-  const last = stroke.pts[stroke.pts.length - 1], k = fix !== 'off' && tool === 'pen' ? .35 : 1;   // the pen trails the hand a little, which irons out jitter
-  const p = { x: last.x + (e.clientX - last.x) * k, y: last.y + (e.clientY - last.y) * k, w: 2.4 * (e.pressure > 0 && e.pointerType === 'pen' ? e.pressure * 1.6 : 1) };
-  seg(stroke, last, p); stroke.pts.push(p); });
+  const evs = e.getCoalescedEvents?.() || []; (evs.length ? evs : [e]).forEach(addPoint); });
 cv.addEventListener('pointerup', e => { if (!stroke) return; const s = stroke; stroke = null;
   const last = s.pts[s.pts.length - 1], end = { x: e.clientX, y: e.clientY, w: last.w }; seg(s, last, end); s.pts.push(end);
   const shape = fix !== 'off' && s.tool === 'pen' && recognize(s.pts);
-  if (shape) { s.shape = Object.assign(shape, { style: fix, seed: 1 + Math.floor(Math.random() * 2147483645) }); s.pts = []; repaint(); } else save(); });
+  if (shape) { s.shape = Object.assign(shape, { style: fix, seed: 1 + Math.floor(Math.random() * 2147483645) }); s.pts = []; repaint(); return; }
+  const t = fix !== 'off' && s.tool === 'pen' && tidy(s.pts);
+  if (t) { s.pts = t; s.tidy = true; repaint(); } else save(); });
 cv.addEventListener('click', e => { if (tool === 'text') addTag(e.clientX, e.clientY); });
 
 let sel = null, drag = null;
