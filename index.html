@@ -6,83 +6,165 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-:root{--bg:#fff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--ease:cubic-bezier(.22,1,.36,1);--pop:cubic-bezier(.34,1.56,.64,1)}
+:root{--bg:#fff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--card:#f4f4f6;--ease:cubic-bezier(.22,1,.36,1);--pop:cubic-bezier(.34,1.56,.64,1)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{min-height:100%;background:var(--bg);color:var(--fg);font:15px/1.6 Pretendard,"Malgun Gothic",system-ui,sans-serif}
+html,body{background:var(--bg);color:var(--fg);font:15px/1.6 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow-x:hidden}
 a{color:inherit}
 @keyframes reveal{from{opacity:0;translate:0 14px;filter:blur(4px)}}
 @keyframes up{from{translate:0 105%}}
-main{min-height:100vh;max-width:1120px;margin:auto;padding:48px 28px;display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;transition:opacity .3s var(--ease),translate .3s var(--ease),filter .3s}
+main{transition:opacity .3s var(--ease),translate .3s var(--ease),filter .3s}
 body.out main{opacity:0;translate:0 -16px;filter:blur(4px)}
-.brand{font-size:13px;font-weight:700;letter-spacing:.32em;margin-bottom:40px;animation:reveal .6s var(--ease) backwards}
-/* headline: each line slides up out of its own mask */
-h1{font-size:clamp(36px,6vw,64px);line-height:1.12;font-weight:800;letter-spacing:-.025em}
+
+/* hero */
+.hero{max-width:1120px;margin:auto;padding:44px 28px 36px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
+.brand{font-size:13px;font-weight:700;letter-spacing:.32em;margin-bottom:28px;animation:reveal .6s var(--ease) backwards}
+h1{font-size:clamp(34px,5.4vw,60px);line-height:1.12;font-weight:800;letter-spacing:-.025em}
 h1 .l{display:block;overflow:hidden;padding-bottom:.06em}
 h1 .l span{display:block;animation:up 1s var(--ease) backwards}
 h1 .l:nth-child(2) span{animation-delay:.09s}
-.sub{color:#55554f;font-size:17px;margin:20px 0 34px;max-width:440px;animation:reveal .7s .3s var(--ease) backwards}
+.sub{color:#55554f;font-size:16.5px;margin-top:14px;max-width:440px;animation:reveal .7s .3s var(--ease) backwards}
 .go{display:flex;gap:10px;flex-wrap:wrap;align-items:center;animation:reveal .7s .4s var(--ease) backwards}
 .btn{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:13px 24px;font-weight:600;transition:scale .2s var(--ease),background .2s,translate .45s var(--ease),box-shadow .3s}
 .btn:hover{background:#0000000a}.btn:active{scale:.96}
 .btn.main{background:var(--fg);color:var(--bg);border-color:var(--fg)}.btn.main:hover{background:#2a2a2a;box-shadow:0 10px 28px #00000030}
 .btn small{font-weight:400;opacity:.65;margin-left:6px}
 .btn .ar{display:inline-block;margin-left:6px;transition:translate .3s var(--ease)}.btn:hover .ar{translate:4px 0}
-/* live mini map */
-#demo{width:100%;aspect-ratio:5/4;animation:reveal .9s .2s var(--ease) backwards}
-#demo svg{width:100%;height:100%;overflow:visible}
-#demo g.par{transition:translate 1.2s var(--ease)}
-#demo path{fill:none;stroke:var(--fg);stroke-width:1.2;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .7s var(--ease),opacity .5s}
-#demo path.on{stroke-dashoffset:0}
-#demo text{font:600 17px Pretendard,sans-serif;text-anchor:middle;dominant-baseline:middle;opacity:0;translate:0 10px;filter:blur(3px);transition:opacity .5s var(--ease),translate .6s var(--ease),filter .5s,scale .45s var(--pop),font-weight .2s;transform-box:fill-box;transform-origin:center}
-#demo text.on{opacity:1;translate:0 0;filter:none}
-#demo text.c{font-size:26px;font-weight:800}
-#demo text.f{font-size:12.5px;font-weight:500;fill:var(--dim)}
-#demo text.f.on{opacity:.75;animation:drift 6s ease-in-out infinite alternate}
-#demo text.k{fill:var(--fg)}
-#demo text.pk{scale:1.12;font-weight:800}
-#demo text.ck{font-size:15px;fill:var(--fg)}
-#demo circle{fill:var(--fg);scale:0;transition:scale .5s var(--pop);transform-box:fill-box;transform-origin:center}
-#demo circle.on{scale:1}
-#demo .bye{opacity:0!important;filter:blur(6px)!important;transition-duration:.6s!important}
-@keyframes drift{to{translate:6px -8px}}
-/* steps */
-ol{grid-column:1/-1;list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:40px;counter-reset:s}
-li{border-top:1px solid var(--fg);padding:14px 4px 4px;counter-increment:s;opacity:0;translate:0 24px;filter:blur(4px);transition:opacity .7s var(--ease),translate .8s var(--ease),filter .7s}
-li.in{opacity:1;translate:0 0;filter:none}
-li:nth-child(2){transition-delay:.08s}li:nth-child(3){transition-delay:.16s}
-li::before{content:"0" counter(s);font-size:12px;color:var(--dim);letter-spacing:.1em}
-li b{display:block;font-size:17px;margin:2px 0 4px}
-li span{color:#55554f;font-size:13.5px}
-@media (max-width:860px){
-  main{grid-template-columns:1fr;padding-top:28px}
-  #demo{order:-1;max-width:420px;margin:0 auto -8px;aspect-ratio:5/3.4}
-  .brand{margin-bottom:22px}
-  ol{grid-template-columns:1fr;gap:20px;margin-top:20px}
-}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}li{opacity:1;translate:none;filter:none}}
+
+/* gallery: swipe (or drag) through cards; the next one peeks in */
+#gal{--w:min(84vw,720px);animation:reveal .9s .5s var(--ease) backwards}
+.track{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px calc((100vw - var(--w)) / 2) 8px;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab}
+.track::-webkit-scrollbar{display:none}
+.track.drag{scroll-snap-type:none;cursor:grabbing;user-select:none}
+.card{flex:none;width:var(--w);height:min(122vw,70vh,580px);min-height:400px;scroll-snap-align:center;background:var(--card);border-radius:28px;display:flex;flex-direction:column;overflow:hidden;transition:opacity .5s var(--ease),scale .5s var(--ease)}
+.card:not(.on){opacity:.55;scale:.97}
+.card p{padding:34px 28px 0;text-align:center;font-size:clamp(18px,2.4vw,22px);font-weight:700;line-height:1.4;letter-spacing:-.01em}
+.card p span{display:block;color:var(--dim);font-weight:600}
+.card svg{flex:1;width:100%;min-height:0;font-family:Pretendard,sans-serif;overflow:visible}
+.ctl{display:flex;justify-content:center;align-items:center;gap:14px;margin:26px 0 56px}
+.dots{display:flex;gap:10px;align-items:center;background:#ececef;border-radius:999px;padding:0 22px;height:56px}
+.dots button{width:8px;height:8px;border:0;padding:0;border-radius:99px;background:#8a8a8e;cursor:pointer;overflow:hidden;position:relative;transition:width .5s var(--ease),background .3s}
+.dots button.on{width:44px;background:#c3c3c7}
+.dots button i{position:absolute;inset:0;background:#6e6e73;border-radius:inherit;transform-origin:left}
+.dots button.on.run i{animation:prog var(--dur) linear both}
+@keyframes prog{from{scale:0 1}}
+#play{width:56px;height:56px;border-radius:50%;border:0;background:#ececef;cursor:pointer;display:grid;place-items:center;transition:scale .2s var(--ease),background .2s}
+#play:hover{background:#e2e2e6}#play:active{scale:.94}
+#play svg{width:18px;height:18px}
+.dots button:focus-visible,#play:focus-visible,.btn:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+
+/* card art: static styles are the end state; when a card turns on, each piece plays in from its keyframe */
+svg text{font-size:17px;font-weight:600;text-anchor:middle;dominant-baseline:middle;fill:var(--fg)}
+svg .c{font-size:26px;font-weight:800}
+svg .f{font-size:13px;font-weight:500;fill:var(--dim)}
+svg .s{text-anchor:start}
+svg path{fill:none;stroke:var(--fg);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
+svg *{transform-box:fill-box;transform-origin:center}
+.card.on .an{animation:var(--n) var(--t,.7s) var(--e,var(--ease)) var(--d,0s) both}
+.drift{animation:drift 5s ease-in-out infinite alternate}.drift:nth-child(2n){animation-duration:6.5s;animation-direction:alternate-reverse}
+@keyframes drift{to{translate:5px -7px}}
+@keyframes rv{from{opacity:0;translate:0 12px;filter:blur(3px)}}
+@keyframes dr{from{stroke-dashoffset:1}}
+@keyframes pp{from{scale:0;opacity:0}}
+@keyframes fo{from{opacity:var(--o,1)}}
+@keyframes fl{from{translate:var(--fx) var(--fy);opacity:var(--o,1)}}
+@keyframes tap{from{scale:.3;opacity:.9}}
+@keyframes bold{from{font-weight:500;fill:var(--dim)}}
+@keyframes tb{0%,25%{translate:50px 0}35%,50%{translate:100px 0}60%,78%{translate:150px 0}88%,100%{translate:0 0}}
+
+@media (max-width:700px){.hero{padding-top:28px}.brand{margin-bottom:22px}.track{gap:12px}.ctl{margin-top:20px}.card p{padding-top:28px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <div>
-    <div class="brand">DEEPFIELD</div>
-    <h1><span class="l"><span>단어 하나에서</span></span><span class="l"><span>아이디어까지</span></span></h1>
-    <p class="sub">가운데에 단어를 하나 놓고, 떠오르는 것을 가지로 뻗어 보세요. 마음에 걸리는 단어를 담아 스케치로 옮기면 아이디어가 돼요.</p>
+  <header class="hero">
+    <div>
+      <div class="brand">DEEPFIELD</div>
+      <h1><span class="l"><span>단어 하나에서</span></span><span class="l"><span>아이디어까지</span></span></h1>
+      <p class="sub">떠오르는 걸 가지로 뻗고, 걸리는 단어를 담아, 스케치로 그려요.</p>
+    </div>
     <div class="go">
       <a class="btn main" id="start" href="map.html">시작하기<span class="ar">→</span></a>
       <a class="btn" href="guide.html">사용법 보기</a>
     </div>
-  </div>
-  <div id="demo" aria-hidden="true"><svg viewBox="0 0 500 400"><g class="par" id="lines"></g><g class="par" id="words"></g></svg></div>
-  <ol>
-    <li><b>뻗기</b><span>맵에서 단어마다 가지를 3개까지만. 주변에 떠다니는 단어와 질문을 눌러 바로 붙일 수 있어요.</span></li>
-    <li><b>담기</b><span>마음에 드는 단어의 ＋를 눌러 담아요. 두 개를 담으면 합치거나 비교해 볼 수 있어요.</span></li>
-    <li><b>그리기</b><span>담은 단어를 스케치로 가져가 선·도형·아이콘으로 아이디어를 그려요.</span></li>
-  </ol>
+  </header>
+
+  <section id="gal" aria-roledescription="carousel" aria-label="Deepfield 둘러보기">
+    <div class="track" tabindex="0">
+      <!-- 1 branch out -->
+      <article class="card" aria-label="1/5"><p>단어 하나에서 시작해요.<span>가지는 3개까지만 뻗어요.</span></p>
+        <svg viewBox="0 0 400 320" aria-hidden="true">
+          <path class="an" style="--n:dr;--d:.5s;--t:.8s" pathLength="1" d="M182 160 Q130 120 104 104"/>
+          <path class="an" style="--n:dr;--d:.85s;--t:.8s" pathLength="1" d="M226 160 Q280 128 304 124"/>
+          <path class="an" style="--n:dr;--d:1.2s;--t:.8s" pathLength="1" d="M200 188 Q178 232 190 256"/>
+          <text class="c an" style="--n:rv;--d:.1s" x="200" y="172">가로등</text>
+          <text class="an" style="--n:rv;--d:.9s" x="90" y="88">그림자</text>
+          <text class="an" style="--n:rv;--d:1.25s" x="330" y="112">밤 산책</text>
+          <text class="an" style="--n:rv;--d:1.6s" x="190" y="278">고장</text>
+          <text class="f an" style="--n:rv;--d:2s" x="330" y="290">3 / 3</text>
+        </svg></article>
+      <!-- 2 loose words -->
+      <article class="card" aria-label="2/5"><p>막히면 떠다니는 단어를 눌러요.<span>질문은 새 관점이 돼요.</span></p>
+        <svg viewBox="0 0 400 320" aria-hidden="true">
+          <path pathLength="1" d="M180 150 Q130 120 104 112"/>
+          <text x="86" y="98">비</text>
+          <text class="c" x="200" y="160">우산</text>
+          <g class="drift"><text class="f" x="84" y="252">장마</text></g>
+          <g class="drift"><text class="f" x="338" y="140">어디서?</text></g>
+          <g class="drift"><text class="f an" style="--n:fo;--o:.9;--d:1.3s;--t:.4s;opacity:0" x="300" y="60">편의점</text></g>
+          <circle class="an" style="--n:tap;--d:1s;--t:.7s;opacity:0" cx="300" cy="60" r="26" fill="none" stroke="#141414" stroke-width="1.5"/>
+          <path class="an" style="--n:dr;--d:1.75s" pathLength="1" d="M214 178 Q262 214 276 230"/>
+          <text class="an" style="--n:fl;--fx:6px;--fy:-186px;--d:1.3s;--t:.9s" x="294" y="246">편의점</text>
+        </svg></article>
+      <!-- 3 pick -->
+      <article class="card" aria-label="3/5"><p>걸리는 단어는 ＋로 담아요.<span>담은 단어는 한곳에 모여요.</span></p>
+        <svg viewBox="0 0 400 320" aria-hidden="true">
+          <g stroke="#00000014"><path d="M100 112H300"/><path d="M100 162H300"/><path d="M100 212H300"/></g>
+          <text class="s an" style="--n:bold;--d:.6s;--t:.4s;font-weight:800" x="104" y="90">비</text>
+          <text class="s" style="font-weight:500;fill:#7c7c78" x="104" y="140">잃어버림</text>
+          <text class="s an" style="--n:bold;--d:1.2s;--t:.4s;font-weight:800" x="104" y="190">빌려주기</text>
+          <text class="an" style="--n:fo;--d:.6s;--t:.15s;opacity:0" x="290" y="90">＋</text>
+          <text style="fill:#7c7c78" x="290" y="140">＋</text>
+          <text class="an" style="--n:fo;--d:1.2s;--t:.15s;opacity:0" x="290" y="190">＋</text>
+          <text class="an" style="--n:pp;--d:.62s;--e:var(--pop);--t:.5s;font-weight:800" x="290" y="90">✓</text>
+          <text class="an" style="--n:pp;--d:1.22s;--e:var(--pop);--t:.5s;font-weight:800" x="290" y="190">✓</text>
+          <text class="f s an" style="--n:rv;--d:1.7s" x="100" y="252">담은 단어 2</text>
+          <g class="an" style="--n:fl;--fx:0;--fy:-160px;--o:0;--d:1.8s;--t:.8s"><rect x="100" y="266" width="44" height="30" rx="15" fill="#fff" stroke="#00000022"/><text style="font-size:13px" x="122" y="281">비</text></g>
+          <g class="an" style="--n:fl;--fx:0;--fy:-90px;--o:0;--d:1.95s;--t:.8s"><rect x="152" y="266" width="76" height="30" rx="15" fill="#fff" stroke="#00000022"/><text style="font-size:13px" x="190" y="281">빌려주기</text></g>
+        </svg></article>
+      <!-- 4 combine -->
+      <article class="card" aria-label="4/5"><p>담은 두 단어를 합쳐 봐요.<span>엉뚱한 조합에서 아이디어가 나와요.</span></p>
+        <svg viewBox="0 0 400 320" aria-hidden="true">
+          <g class="an" style="--n:fl;--fx:-70px;--fy:0;--o:0;--d:.2s;--t:.9s"><rect x="78" y="82" width="92" height="44" rx="22" fill="#fff" stroke="#00000022"/><text x="124" y="105">우산</text></g>
+          <g class="an" style="--n:fl;--fx:70px;--fy:0;--o:0;--d:.3s;--t:.9s"><rect x="230" y="82" width="92" height="44" rx="22" fill="#fff" stroke="#00000022"/><text x="276" y="105">빨래</text></g>
+          <text class="an" style="--n:pp;--d:.9s;--e:var(--pop);--t:.5s;font-size:22px;fill:#7c7c78" x="200" y="104">×</text>
+          <path class="an" style="--n:dr;--d:1.2s;--t:.5s" pathLength="1" d="M200 146V196M192 188L200 197L208 188"/>
+          <text class="an" style="--n:rv;--d:1.6s;font-size:19px;font-weight:800" x="200" y="232">비 오는 날 우산꽂이가</text>
+          <text class="an" style="--n:rv;--d:1.78s;font-size:19px;font-weight:800" x="200" y="262">빨래 건조대도 된다면?</text>
+        </svg></article>
+      <!-- 5 sketch -->
+      <article class="card" aria-label="5/5"><p>스케치로 가져가 그려요.<span>선·도형·아이콘, 펜슬도 돼요.</span></p>
+        <svg viewBox="0 0 400 320" aria-hidden="true">
+          <path class="an" style="--n:dr;--d:.3s;--t:.9s" pathLength="1" d="M62 64 L168 60 L172 148 L64 152 Z"/>
+          <text class="an" style="--n:pp;--d:1s;--e:var(--pop);--t:.5s" x="116" y="106">우산</text>
+          <path class="an" style="--n:dr;--d:.75s;--t:.9s" pathLength="1" d="M224 106 A58 44 0 1 1 340 106 A58 44 0 1 1 224 106"/>
+          <text class="an" style="--n:pp;--d:1.3s;--e:var(--pop);--t:.5s" x="282" y="106">빨래</text>
+          <path class="an" style="--n:dr;--d:1.5s;--t:.5s" pathLength="1" d="M176 104 Q198 96 218 104M208 96L219 104L208 111"/>
+          <path class="an" style="--n:dr;--d:1.9s;--t:1s;stroke-width:2" pathLength="1" d="M90 206 C120 186 140 226 170 206 S220 186 250 206 S300 226 320 200"/>
+          <rect x="96" y="262" width="208" height="38" rx="19" fill="#e8e8ea"/>
+          <rect class="an" style="--n:tb;--t:2.6s;--e:ease;--d:.2s;filter:drop-shadow(0 1px 3px #0002)" x="100" y="266" width="50" height="30" rx="15" fill="#fff"/>
+          <g style="font-size:12.5px"><text x="125" y="282">펜</text><text x="175" y="282">네모</text><text x="225" y="282">원</text><text x="275" y="282">화살표</text></g>
+        </svg></article>
+    </div>
+    <div class="ctl">
+      <div class="dots" role="tablist" aria-label="카드 고르기"></div>
+      <button id="play" aria-label="자동 넘기기 멈춤"></button>
+    </div>
+  </section>
 </main>
 <script>
 {
-const $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
+const $ = s => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
 
 // returning visitor: the main button says what they'll come back to
@@ -91,44 +173,63 @@ try {
   if (root) { const a = $('#start'); a.firstChild.textContent = '이어서 하기'; const s = document.createElement('small'); s.textContent = `'${root.text}' · 단어 ${m.nodes.length}개`; a.insertBefore(s, a.lastChild); }
 } catch (e) {}
 
-// live mini map: a word grows three branches, a few loose words drift by, one branch gets picked, then the next word
-const SEEDS = [['가로등', ['그림자', '밤 산책', '고장'], ['누가 켜지?', '나방', '골목']], ['우산', ['비', '잃어버림', '빌려주기'], ['어디서?', '편의점', '장마']], ['빨래', ['햇빛', '냄새', '건조기'], ['언제?', '베란다', '양말']]];
-const C = { x: 250, y: 200 }, B = [[-150, -95], [165, -60], [-20, 140]], F = [[120, -150], [-205, 60], [175, 95]];
-const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.append(e); return e; };
-const on = (e, ms) => setTimeout(() => e.classList.add('on'), calm ? 0 : ms);
-let round = 0;
-function play(){
-  const [c, kids, frags] = SEEDS[round++ % SEEDS.length], L = $('#lines'), W = $('#words'), all = [];
-  const t = el('text', { x: C.x, y: C.y, class: 'c' }, W); t.textContent = c; on(t, 50); all.push(t);
-  kids.forEach((k, i) => {
-    const [dx, dy] = B[i], x = C.x + dx, y = C.y + dy, mx = C.x + dx * .5 + dy * .18, my = C.y + dy * .5 - dx * .18;   // slight curve
-    const p = el('path', { d: `M${C.x} ${C.y + (dy > 0 ? 18 : -16)} Q${mx} ${my} ${x} ${y + (dy > 0 ? -14 : 14)}`, pathLength: 1 }, L); on(p, 500 + i * 380);
-    const w = el('text', { x, y, class: 'k' }, W); w.textContent = k; on(w, 850 + i * 380); all.push(p, w);
-  });
-  frags.forEach((f, i) => { const w = el('text', { x: C.x + F[i][0], y: C.y + F[i][1], class: 'f', style: `animation-delay:${-i * 2}s` }, W); w.textContent = f; on(w, 2000 + i * 220); all.push(w); });
-  const pick = all[4], ck = el('text', { x: +pick.getAttribute('x') - pick.textContent.length * 9 - 16, y: pick.getAttribute('y'), class: 'ck' }, W); ck.textContent = '✓'; all.push(ck);
-  if (calm) { pick.classList.add('pk'); ck.classList.add('on'); return; }
-  setTimeout(() => { pick.classList.add('pk'); ck.classList.add('on'); }, 3000);
-  setTimeout(() => all.forEach((e, i) => setTimeout(() => e.classList.add('bye'), i * 25)), 5600);
-  setTimeout(() => { all.forEach(e => e.remove()); play(); }, 6500);
-}
-play();
+// ---------- gallery ----------
+const DUR = 5500, track = $('.track'), cards = [...document.querySelectorAll('.card')], dots = $('.dots');
+dots.innerHTML = cards.map((c, i) => `<button role="tab" aria-label="${i + 1}번째 카드"><i></i></button>`).join('');
+dots.style.setProperty('--dur', DUR + 'ms');
+const dotEls = [...dots.children];
+const ICON = { play: '<svg viewBox="0 0 18 18"><path d="M4 2.5v13l11-6.5z" fill="#1d1d1f"/></svg>', pause: '<svg viewBox="0 0 18 18"><path d="M4 3h3.4v12H4zM10.6 3H14v12h-3.4z" fill="#1d1d1f"/></svg>', again: '<svg viewBox="0 0 18 18"><path d="M9 3a6 6 0 1 1-5.6 3.9" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round"/><path d="M2 2.6v4.6h4.6" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
+let cur = -1, playing = !calm, timer = 0, seen = false;
 
-// parallax: lines and words drift apart a little toward the pointer
-if (fine && !calm) addEventListener('pointermove', e => {
-  const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5;
-  $('#lines').style.translate = `${x * 10}px ${y * 10}px`; $('#words').style.translate = `${x * 22}px ${y * 22}px`;
-});
+const xOf = i => cards[i].offsetLeft - cards[0].offsetLeft;
+function show(i){                    // light up card i: its art replays, its dot stretches
+  if (i === cur) return; cur = i;
+  cards.forEach((c, k) => { c.classList.toggle('on', k === i); c.setAttribute('aria-hidden', k !== i); });
+  cards[i].classList.remove('on'); void cards[i].offsetWidth; cards[i].classList.add('on');
+  dotEls.forEach((d, k) => { d.classList.toggle('on', k === i); d.setAttribute('aria-selected', k === i); });
+  tick();
+}
+let target = null;   // while a programmatic glide passes other cards, don't light them up
+function go(i){ target = i; track.scrollTo({ left: xOf(i), behavior: calm ? 'auto' : 'smooth' }); show(i); }
+function tick(){                     // restart the progress fill and the timer for the active card
+  clearTimeout(timer); const d = dotEls[cur]; d.classList.remove('run');
+  if (!playing || !seen) return paint();
+  void d.offsetWidth; d.classList.add('run');
+  timer = setTimeout(() => { if (cur < cards.length - 1) go(cur + 1); else { playing = false; paint(); } }, DUR);
+  paint();
+}
+function paint(){ const end = !playing && cur === cards.length - 1 && seen; $('#play').innerHTML = playing ? ICON.pause : end ? ICON.again : ICON.play; $('#play').setAttribute('aria-label', playing ? '자동 넘기기 멈춤' : '자동 넘기기 재생'); }
+function stop(){ if (!playing) return; playing = false; tick(); }
+
+$('#play').onclick = () => { if (playing) return stop(); playing = true; if (cur === cards.length - 1) { cur = -1; go(0); } else tick(); };
+dotEls.forEach((d, i) => d.onclick = () => { stop(); go(i); });
+
+// whichever card sits closest to the middle is the current one
+let raf = 0;
+track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+  const mid = track.scrollLeft; let best = 0; cards.forEach((c, i) => { if (Math.abs(xOf(i) - mid) < Math.abs(xOf(best) - mid)) best = i; });
+  if (target != null) { if (best === target && Math.abs(xOf(best) - mid) < 2) target = null; return; } show(best); }); }, { passive: true });
+['touchstart', 'wheel'].forEach(t => track.addEventListener(t, () => { target = null; stop(); }, { passive: true }));
+track.addEventListener('keydown', e => { if (e.key === 'ArrowRight' && cur < cards.length - 1) { stop(); go(cur + 1); } if (e.key === 'ArrowLeft' && cur > 0) { stop(); go(cur - 1); } });
+
+// mouse: drag the track like a phone swipe, then settle on the nearest card
+let drag = null;
+track.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; stop(); target = null; drag = { x: e.clientX, s: track.scrollLeft, i: cur, moved: false }; });
+addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 4 && !drag.moved) { drag.moved = true; track.classList.add('drag'); } if (drag.moved) track.scrollLeft = drag.s - dx; });
+addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return; track.classList.remove('drag');
+  const dx = e.clientX - d.x, i = Math.abs(dx) > 50 ? d.i + (dx < 0 ? 1 : -1) : d.i;
+  go(Math.max(0, Math.min(cards.length - 1, i))); });
+
+// start (and autoplay) only once the gallery is on screen
+show(0);
+new IntersectionObserver(es => { if (es[0].isIntersecting && !seen) { seen = true; const c = cards[0]; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); tick(); } }, { threshold: .4 }).observe(track);
+paint();
 
 // magnetic buttons
 if (fine && !calm) document.querySelectorAll('.btn').forEach(b => {
   b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); b.style.translate = `${(e.clientX - r.left - r.width / 2) * .25}px ${(e.clientY - r.top - r.height / 2) * .35}px`; });
   b.addEventListener('pointerleave', () => b.style.translate = '');
 });
-
-// steps rise in as they scroll into view
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .2 });
-document.querySelectorAll('li').forEach(l => io.observe(l));
 
 // leaving: the page lifts away before the next one loads
 document.querySelectorAll('a.btn').forEach(a => a.addEventListener('click', e => {
