@@ -429,7 +429,7 @@ function render(){
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
       el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button><button class="wv" title="다른 단어와 엮기" aria-label="엮기">⤳</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
-    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', dotR(n) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px'); r.el = el;
+    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', (n.parent ? 2 : 4) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px'); r.el = el;
     const sp = el.querySelector('span'); if (sp) sp.textContent = n.text;   // no span while its name is being edited
     el.querySelector('small').textContent = n.lens || '';
     el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
@@ -848,7 +848,12 @@ function ensureRt(n, origin){
 }
 
 let time = 0;
-const ov = { on: false, k: 0, a: 0, cloud: [] }, motes = [];
+const ov = { on: false, k: 0, a: 0, cloud: [] }, motes = [], clouds = new Map();
+function cloudOf(n){ const w = weight(n), key = n.text + '|' + w, c = clouds.get(n.id); if (c && c.key === key) return c.pts;
+  const own = [...n.text.replace(/[^가-힣a-zA-Z0-9]/g, '')], g = sylls(), R = (n.parent ? 34 : 80) + w * 10, N = Math.min(n.parent ? 70 : 110, n.parent ? 10 + w * 7 : 36 + w * 4);
+  const pts = Array.from({ length: N }, () => { const a = Math.random() * 7, r = R * (.35 + .65 * Math.sqrt(Math.random()));
+    return { dx: Math.cos(a) * r, dy: Math.sin(a) * r * .8, ch: own.length && Math.random() < .7 ? pick(own) : pick(g), al: .08 + Math.random() * .32, ph: Math.random() * 7, s: .8 + Math.random() * .5 }; });
+  clouds.set(n.id, { key, pts }); return pts; }
 function ovOpen(){ if (!st.nodes.length) return; if (weave.from) weaveEnd(); deselect(); ov.on = true; document.body.classList.add('ov');
   const roots = st.nodes.filter(n => !n.parent);
   $('#ovstats b').textContent = roots.map(n => n.text).join(' · ');
@@ -909,7 +914,7 @@ function frame(t){
   // network: a faint hairline between every pair, firmer along branches, firmest on the walked path
   const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(20,20,20,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
-  for (const lit of [false, true]) { line(lit ? .85 : st.sel ? .14 : .35, lit ? 2 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+  for (const lit of [false, true]) { line(lit ? .7 : st.sel ? .1 : .22, lit ? 1.2 : .6, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
     const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } }); }
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
@@ -941,11 +946,17 @@ function frame(t){
     ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
     if (el) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.classList.toggle('dim', !!dim); }
   }
+  ctx.font = `500 10px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#141414';
+  for (const n of st.nodes) { const r = rt.get(n.id); if (!r) continue; const dim = st.sel && !litPath.has(n.id), foc = n.id === st.sel || n.id === hoverId;
+    for (const p of cloudOf(n)) { const sw = still ? 0 : Math.sin(time * .4 + p.ph) * 3;
+      ctx.globalAlpha = p.al * (dim ? .3 : foc ? 1.8 : 1); const z = p.s * cam.z;
+      ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * ((r.x + p.dx + sw) * cam.z + cam.x), DPR * ((r.y + p.dy + sw * .6) * cam.z + cam.y)); ctx.fillText(p.ch, 0, 0); } }
+  ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y); ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   for (const n of st.nodes) {
     const r = rt.get(n.id); if (!r) continue;
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
-    const d = dotR(n) * (1 + .35 * r.h);
+    const d = (n.parent ? 2.5 : 4) * (1 + .35 * r.h);
     ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(r.x, r.y, d, 0, 7); ctx.fill();
     if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
       ctx.strokeStyle = 'rgba(20,20,20,.6)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
