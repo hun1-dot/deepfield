@@ -271,6 +271,9 @@ input{caret-color:var(--fg)}
 .drawnow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:13px 16px;border-radius:12px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;font-size:15px;animation:rise .35s var(--ease)}
 .drawnow:hover{background:#2c2c2a}.drawnow[hidden]{display:none}
 .boot .screen{transition:none!important}
+#stage{--bg:#e6e6e3}#stage .node span::before{background:radial-gradient(closest-side,#e6e6e3cc 35%,#e6e6e300)}
+.node span[data-m]:not([data-m=""])::after{content:attr(data-m);font:500 10px ui-monospace,Consolas,monospace;color:var(--dim);margin-left:6px;vertical-align:4px}
+.idea p{font-weight:600}
 #intro{position:fixed;inset:0;width:100%;height:100%;z-index:100;cursor:var(--hand)}
 .frag.on:not(.wait) span{animation:gather .8s cubic-bezier(.2,.8,.2,1) both}
 @keyframes gather{from{opacity:0;letter-spacing:.7em;filter:blur(3px)}}
@@ -431,7 +434,7 @@ function render(){
       el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button><button class="wv" title="다른 단어와 엮기" aria-label="엮기">⤳</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
     const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', (n.parent ? 2 : 4) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px'); r.el = el;
-    const sp = el.querySelector('span'); if (sp) sp.textContent = n.text;   // no span while its name is being edited
+    const sp = el.querySelector('span'); if (sp) { sp.textContent = n.text; sp.dataset.m = kids(n.id).length ? weight(n) : ''; }   // no span while its name is being edited
     el.querySelector('small').textContent = n.lens || '';
     el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
     el.classList.toggle('picked', st.picked.includes(n.id)); el.classList.toggle('hasmemo', !!n.memo); el.querySelector('.pk').textContent = st.picked.includes(n.id) ? '✓' : '＋';
@@ -806,7 +809,7 @@ function iconFor(info, term){
 const weight = n => { let w = 0; const walk = id => kids(id).forEach(k => { w++; walk(k.id); }); walk(n.id);
   return w + 2 * st.ideas.filter(x => x.aId === n.id || x.bId === n.id || (!x.aId && (x.a === n.text || x.b === n.text))).length; };
 const dotR = n => { const w = weight(n); return n.parent ? 3 + Math.min(9, w * 1.3) : 9 + Math.min(9, w * .5); };
-const fontPx = n => { const w = weight(n); return n.parent ? 13 + Math.min(9, w * 1.6) : 24 + Math.min(16, w * 1.1); };
+const fontPx = n => { const w = weight(n); return n.parent ? 12.5 + Math.min(5, w * .8) : 21 + Math.min(9, w * .6); };
 // an idea's two words: by id (new ideas), else by text, preferring gathered words
 const ends = x => { const find = (id, t) => byId(id) || st.nodes.find(n => n.text === t && st.picked.includes(n.id)) || st.nodes.find(n => n.text === t);
   const A = find(x.aId, x.a), B = find(x.bId, x.b); return A && B && A !== B ? [A, B] : null; };
@@ -906,15 +909,22 @@ function frame(t){
   for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
   $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = '#fafaf8'; ctx.fillRect(0, 0, W, H);   // clean paper each frame: trails smear on white
+  ctx.fillStyle = ov.on || ov.k > .01 ? '#fafaf8' : '#e6e6e3'; ctx.fillRect(0, 0, W, H);   // map is grey chart paper
   if (ov.on || ov.k > .01) { drawOverview(); requestAnimationFrame(frame); return; }
-  drawDust(cam.x, cam.y);
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
   for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
   // network: a faint hairline between every pair, firmer along branches, firmest on the walked path
   const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(20,20,20,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
+  for (const R0 of st.nodes.filter(n => !n.parent)) { const c0 = rt.get(R0.id); if (!c0) continue; const by = new Map();
+    const walk = (id, d) => kids(id).forEach(k => { const r = rt.get(k.id); if (r) { if (!by.has(d)) by.set(d, []); by.get(d).push(r); } walk(k.id, d + 1); }); walk(R0.id, 1);
+    const dm = st.sel && !litPath.has(R0.id) ? .4 : 1, all = [...by.values()].flat(), far = Math.max(0, ...all.map(r => Math.hypot(r.x - c0.x, r.y - c0.y)));
+    ctx.lineWidth = .8 / cam.z;
+    for (const rs of by.values()) { const m = rs.reduce((t, r) => t + Math.hypot(r.x - c0.x, r.y - c0.y), 0) / rs.length;
+      ctx.strokeStyle = `rgba(20,20,20,${.2 * dm})`; ctx.beginPath(); ctx.ellipse(c0.x, c0.y, m * 1.08, m * .62, -.22, 0, 7); ctx.stroke(); }
+    if (far) { ctx.strokeStyle = `rgba(20,20,20,${.09 * dm})`; ctx.beginPath(); ctx.ellipse(c0.x, c0.y, far * 1.45, far * .85, -.22, 0, 7); ctx.ellipse(c0.x, c0.y, far * 1.9, far * 1.1, -.22, 0, 7); ctx.stroke(); }
+    ctx.strokeStyle = `rgba(20,20,20,${.13 * dm})`; ctx.beginPath(); for (const r of all) { ctx.moveTo(c0.x, c0.y); ctx.lineTo(r.x, r.y); } ctx.stroke(); }
   for (const lit of [false, true]) { line(lit ? .7 : st.sel ? .1 : .22, lit ? 1.2 : .6, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
     const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } }); }
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
@@ -947,18 +957,14 @@ function frame(t){
     ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
     if (el) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.classList.toggle('dim', !!dim); }
   }
-  ctx.font = `500 10px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#141414';
-  for (const n of st.nodes) { const r = rt.get(n.id); if (!r) continue; const dim = st.sel && !litPath.has(n.id), foc = n.id === st.sel || n.id === hoverId;
-    for (const p of cloudOf(n)) { const sw = still ? 0 : Math.sin(time * .4 + p.ph) * 3;
-      ctx.globalAlpha = p.al * (dim ? .3 : foc ? 1.8 : 1); const z = p.s * cam.z;
-      ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * ((r.x + p.dx + sw) * cam.z + cam.x), DPR * ((r.y + p.dy + sw * .6) * cam.z + cam.y)); ctx.fillText(p.ch, 0, 0); } }
-  ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y); ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   for (const n of st.nodes) {
     const r = rt.get(n.id); if (!r) continue;
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
     const d = (n.parent ? 2.5 : 4) * (1 + .35 * r.h);
-    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(r.x, r.y, d, 0, 7); ctx.fill();
+    ctx.globalAlpha = dim ? .3 : 1; ctx.strokeStyle = '#141414'; ctx.lineWidth = (n.parent ? 1.2 : 1.6) / cam.z; const x4 = d + 1;
+    ctx.beginPath(); ctx.moveTo(r.x - x4, r.y - x4); ctx.lineTo(r.x + x4, r.y + x4); ctx.moveTo(r.x + x4, r.y - x4); ctx.lineTo(r.x - x4, r.y + x4);
+    if (!n.parent) { ctx.moveTo(r.x + 10, r.y); ctx.arc(r.x, r.y, 10, 0, 7); } ctx.stroke();
     if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
       ctx.strokeStyle = 'rgba(20,20,20,.6)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
       ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5 + k * 26, 0, 7); ctx.stroke(); }
