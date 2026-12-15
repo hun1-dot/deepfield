@@ -68,7 +68,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 .node input{font:600 15px Pretendard,sans-serif;border:1px solid var(--fg);border-radius:4px;padding:1px 4px;width:150px;background:#fff}
 .frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s,left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1);border:0;padding:4px;border-radius:8px;background:none}
 .frag.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.node .lab{transition:opacity .4s,top .4s,transform .4s}.node.dim .lab{opacity:.35}
+.node .lab{transition:opacity .4s,top .4s,transform .4s}.node.dim .lab{opacity:.22}
 .node.sel .lab{top:calc(var(--r) + 8px);transform:translateX(-50%)}
 .node:hover span{font-weight:800}.node.dim:hover .lab{opacity:1}
 .frag:hover{background:#0000000a}
@@ -232,6 +232,21 @@ input{caret-color:var(--fg)}
 #s1 .wrap > :not(#orb){transition:opacity .35s var(--ease)}
 #s1.burst .wrap > :not(#orb){opacity:0;pointer-events:none}
 @media (max-width:600px){#s1 .wrap{padding-top:max(16vh,220px)}}
+/* the walked path as a card, top left */
+#path{left:24px;top:64px;transform:none;max-width:240px;display:block;white-space:normal;overflow:visible;background:#fffffff2;border:1px solid var(--line);border-radius:14px;padding:6px 14px;z-index:4}
+#path:empty{display:none}
+#path p{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid #0000000d}
+#path p:first-child{border:0}
+#path small{flex:none;width:24px;font-size:10.5px;color:var(--dim);letter-spacing:.02em}
+#path span{font-size:14px;font-weight:500;color:#55554f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#path p:last-child span{font-weight:800;color:var(--fg)}
+#path p.new{animation:reveal .4s var(--ease)}
+@media (max-width:900px){#path{display:block;left:12px;top:92px;max-width:180px;padding:4px 10px}#path span{font-size:13px}}
+/* gathered words sit at the bottom, above the input, on their way to becoming cards */
+#tray{left:50%;top:auto;bottom:88px;transform:translateX(-50%);max-width:min(600px,calc(100vw - 40px));width:max-content;text-align:center}
+#tray .chips{justify-content:center;margin:4px 0 0}
+#tray .cap{font-size:11px;color:var(--dim)}
+@media (max-width:600px){#tray{bottom:126px;max-width:calc(100vw - 24px)}}
 #s4i{background:#fff}
 #s4i .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
 #s4i h2{font-size:clamp(24px,4.4vw,40px);font-weight:800;letter-spacing:-.03em;max-width:780px}
@@ -321,8 +336,9 @@ function render(){
   }
   for (const id of rt.keys()) if (!byId(id)) rt.delete(id);
   litPath = onPath;
-  $('#path').innerHTML = sel ? pathOf(sel).map(n => `<span></span>`).join('<i>→</i>') : '';
-  if (sel) [...$('#path').querySelectorAll('span')].forEach((s, i) => s.textContent = pathOf(sel)[i].text);
+  const pe = $('#path'), walk = sel ? pathOf(sel) : [], grew = walk.length > (pe._n || 0); pe._n = walk.length;
+  pe.innerHTML = walk.map((n, i) => `<p${grew && i === walk.length - 1 ? ' class="new"' : ''}><small>${i ? '가지' : '주제'}</small><span></span></p>`).join('');
+  [...pe.querySelectorAll('span')].forEach((s, i) => s.textContent = walk[i].text);
   $('#in').placeholder = !st.nodes.length ? '가운데 단어' : sel ? `'${sel.text}'에 붙일 가지${lens ? ' · ' + lens : ''}` : '새 줄기 시작 — 다른 단어를 써보세요 (단어를 누르면 그 아래에 가지)';
   const lp = $('#lenses .pill'); if (lp) glide(lp, $('#lenses [aria-pressed=true]'));
   $('#memo').classList.toggle('on', !!sel);
@@ -541,7 +557,7 @@ function spreadFrags(n){
   const lo = toW(16, 60), hi = toW(innerWidth - 16, innerHeight - 175), R = n.parent ? 46 : 66;
   const c = $('#card').classList.contains('on') && $('#card').getBoundingClientRect();
   const obs = st.nodes.map(m => m.id === n.id ? { x: 0, y: 14, w: R + 30, h: R + 34 } : { x: m.x - n.x, y: m.y - n.y + 12, w: 62, h: 66 });
-  const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect()];
+  const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect(), $('#path').childElementCount && $('#path').getBoundingClientRect()];
   for (const q of boxes) if (q) { const a = toW(q.left - 12, q.top - 12), b = toW(q.right + 12, q.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
   frags.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
     if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
@@ -661,9 +677,9 @@ function frame(t){
   const pt = (r, k) => r.ps[k % r.ps.length], hair = (al, fn) => { ctx.strokeStyle = 'rgba(20,20,20,' + al + ')'; ctx.beginPath(); fn(); ctx.stroke(); };
   ctx.lineWidth = .5 / cam.z;
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
-  hair(.035, () => live.forEach((a, i) => live.forEach((b, j) => { if (j <= i) return;
+  hair(st.sel ? .008 : .035, () => live.forEach((a, i) => live.forEach((b, j) => { if (j <= i) return;
     for (let k = 0; k < 7; k++) { const p = pt(a, k * 67 + j * 13), q = pt(b, k * 41 + i * 29); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } })));
-  for (const lit of [false, true]) hair(lit ? .16 : .08, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+  for (const lit of [false, true]) hair(lit ? .24 : st.sel ? .03 : .08, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
     const a = rt.get(n.parent), b = rt.get(n.id); if (!a || !b) continue;
     for (let k = 0; k < (lit ? 36 : 24); k++) { const p = pt(a, k * 61 + 7), q = pt(b, k * 43 + 11); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } } });
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
@@ -694,7 +710,7 @@ function frame(t){
       if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 12 / cam.z ? -.5 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet toward the cursor
       p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
     }
-    const maxL = r.R * .45, fade = (dim ? .35 : 1) * (focus ? 1 : .4 + .6 * r.h);
+    const maxL = r.R * .45, fade = (dim ? .16 : 1) * (focus ? 1 : .4 + .6 * r.h);
     for (const [lo, hi, al, lw] of [[0, .45, .1, .5], [.45, .75, .26, .8], [.75, 2, .7, 1.3]]) {
       ctx.beginPath();
       for (const p of r.ps) for (const q of [p.n1, p.n2]) { if (!q) continue; const w = Math.min(p.a, q.a);
