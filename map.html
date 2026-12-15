@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Deepfield Map — 좁혀지는 마인드맵</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
 <meta name="description" content="단어를 직접 써서 마인드맵을 만들고, 위키백과에서 떠오르는 관련 단어 파편 중 마음에 드는 것만 골라 붙이는 도구. 가지는 최대 3개라 옆으로 퍼지지 않고 한 줄의 문제 문장으로 좁혀진다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
@@ -100,6 +101,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media (max-width:900px){#path{display:none}#card{width:calc(100vw - 56px);top:64px}}
 @media (max-width:1100px){#memo{width:220px;bottom:150px}}
+#stage{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
+.touch #tools,.touch #tools button{opacity:1!important}
+.touch .node .pk,.touch .node .x{font-size:21px;padding:6px 10px}
+.touch input,.touch textarea{font-size:16px!important}   /* under 16px iOS zooms the page on focus and stays zoomed */
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -566,6 +572,7 @@ $('#world').addEventListener('click', e => {
   if (el && (e.target.closest('.pk') || e.shiftKey)) { e.stopPropagation(); togglePick(el.dataset.id); return; }
   if (justDragged) { justDragged = false; return; }
   if (el && el.dataset.id !== st.sel) select(el.dataset.id);
+  else if (el && document.documentElement.classList.contains('touch') && e.target.closest('span')) el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 });
 $('#world').addEventListener('dblclick', e => {
   const el = e.target.closest('.node'); if (!el) return; const n = byId(el.dataset.id), sp = el.querySelector('span');
@@ -589,25 +596,37 @@ $('#copy').onclick = async () => {
 $('#reset').onclick = () => { if (!st.nodes.length) return; st = { nodes: [], dropped: [], sel: null, picked: [], ideas: [] }; clearFrags(); $('#duo').classList.remove('on'); showCard(null); render(); toast('새로 시작합니다'); };
 
 // ---------- pan / zoom ----------
-const stage = $('#stage'); let pan = null;
-stage.addEventListener('pointerdown', e => { if (e.target.closest('.node,.frag')) return; pan = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; stage.setPointerCapture(e.pointerId); stage.classList.add('drag'); });
-stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
+const stage = $('#stage'); let pan = null, pinch = null; const fingers = new Map();
+stage.addEventListener('pointerdown', e => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, x: cam.x, y: cam.y, z: cam.z };
+    pan = null; drag = null; stage.classList.remove('drag'); } }, true);   // capture: fingers on words count too
+addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (!pinch || fingers.size < 2) return;
+  const [a, b] = [...fingers.values()], z = Math.min(2, Math.max(.4, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  cam.x = mx - (pinch.mx - pinch.x) / pinch.z * z; cam.y = my - (pinch.my - pinch.y) / pinch.z * z; cam.z = z; applyCam(); }, true);
+const lift = e => { if (!fingers.delete(e.pointerId)) return; if (pinch && !fingers.size) { pinch = null; justDragged = true; setTimeout(() => justDragged = false, 0); } };   // the lift after a pinch is not a tap
+addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true);
+console.assert((() => { const p = { mx: 100, my: 50, x: 20, y: 10, z: 1 }, z = 2, wx = (p.mx - p.x) / p.z; return p.mx - wx * z === -60; })(), 'pinch self-check');
+stage.addEventListener('pointerdown', e => { if (pinch || e.target.closest('.node,.frag')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
+stage.addEventListener('pointercancel', () => { pan = null; stage.classList.remove('drag'); });
+stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan || e.pointerId !== pan.id) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
 stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
 // drag a word to move it (and its branches) anywhere
 let drag = null, justDragged = false, hoverId = null;
 $('#world').addEventListener('pointerover', e => { hoverId = e.target.closest('.node')?.dataset.id || null; });
 $('#world').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.node')) hoverId = null; });
 $('#world').addEventListener('pointerdown', e => {
-  const el = e.target.closest('.node'); if (!el || e.target.closest('.x,.pk,input')) return;
-  const n = byId(el.dataset.id); drag = { id: n.id, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
+  const el = e.target.closest('.node'); if (pinch || !el || e.target.closest('.x,.pk,input')) return;
+  const n = byId(el.dataset.id); drag = { id: n.id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
 });
 addEventListener('pointermove', e => {
-  if (!drag) return; const n = byId(drag.id); if (!n) { drag = null; return; }
+  if (!drag || e.pointerId !== drag.pid) return; const n = byId(drag.id); if (!n) { drag = null; return; }
   const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
   if (!drag.on && Math.hypot(dx, dy) < 5) return;
   drag.on = true; n.ox = drag.ox + dx / cam.z; n.oy = drag.oy + dy / cam.z; layout(); updateFrags(); stage.classList.add('drag');
 });
-addEventListener('pointerup', () => { if (drag?.on) { justDragged = true; setTimeout(() => justDragged = false, 0); render(); } drag = null; stage.classList.remove('drag'); });
+const dragEnd = () => { if (drag?.on) { justDragged = true; setTimeout(() => justDragged = false, 0); render(); } drag = null; stage.classList.remove('drag'); };
+addEventListener('pointerup', dragEnd); addEventListener('pointercancel', dragEnd);
 $('#sketch').onclick = () => { save(); location.href = 'sketch.html'; };
 $('#tidy').onclick = () => { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); render(); updateFrags(); toast('제자리로 정렬했어요'); };
 stage.addEventListener('wheel', e => { e.preventDefault(); const z = Math.min(2, Math.max(.4, cam.z * Math.exp(-e.deltaY * .0015)));

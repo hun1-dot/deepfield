@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Deepfield Sketch — 고른 단어로 아이디어 스케치</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{--bg:#ffffff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--panel:#f6f6f4f0}
@@ -49,7 +50,15 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #sel{position:absolute;border:1px solid #0d99ff;pointer-events:none;display:none}
 #sel.on{display:block}
 #sel i{position:absolute;width:9px;height:9px;margin:-5px 0 0 -5px;background:#fff;border:1px solid #0d99ff;pointer-events:auto}
-@media (max-width:900px){#side{display:none}}
+#board{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
+.touch input,.touch [contenteditable=true]{font-size:16px!important}   /* under 16px iOS zooms the page on focus */
+#lock{display:none}.touch #lock{display:inline-block}
+#sel .del{position:absolute;right:-1px;top:-40px;display:none;pointer-events:auto;font-size:13px;padding:5px 12px;background:#fff;border-color:#0d99ff;color:#0d99ff}
+.touch #sel .del{display:block}
+.touch #sel i{width:16px;height:16px;margin:-9px 0 0 -9px}   /* bigger handles for a fingertip */
+@media (max-width:900px){#side{width:170px}#side .trail,#side .note{display:none}}   /* iPad portrait keeps the picked words */
+@media (max-width:600px){#side{display:none}}
 </style>
 </head>
 <body>
@@ -68,6 +77,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   <button data-t="erase" aria-pressed="false">지우개<kbd>E</kbd></button>
 </div>
 <div id="acts">
+  <button id="lock" aria-pressed="false" title="네모·원·크기 조절을 정비율로 (키보드의 Shift 대신)">비율 고정</button>
   <button id="fix" aria-pressed="true">보정 · 낙서</button>
   <button id="undo" title="Ctrl+Z · 다시 하기 Ctrl+Shift+Z">되돌리기</button>
   <button id="wipe">비우기</button>
@@ -204,7 +214,7 @@ function resample(p, N){
 
 cv.addEventListener('pointerdown', e => {
   if (tool !== 'pen' && tool !== 'erase') return;   // other tools have their own handlers; notes are made on click
-  cv.setPointerCapture(e.pointerId); snap();
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {} snap();
   const p = { x: e.clientX, y: e.clientY, w: 2.4 }; stroke = { id: uid(), tool, pts: [p] }; ops.push(stroke);
 });
 // ---------- mouse smoothing ----------
@@ -233,10 +243,11 @@ function addPoint(e){
 }
 cv.addEventListener('pointermove', e => { if (!stroke) return;
   const evs = e.getCoalescedEvents?.() || []; (evs.length ? evs : [e]).forEach(addPoint); });
-cv.addEventListener('pointerup', e => { if (!stroke) return; const s = stroke; stroke = null;
+function endStroke(e){ if (!stroke) return; const s = stroke; stroke = null;
   const last = s.pts[s.pts.length - 1], end = { x: e.clientX, y: e.clientY, w: last.w }; seg(s, last, end); s.pts.push(end);
   const t = fix !== 'off' && s.tool === 'pen' && tidy(s.pts);
-  if (t) { s.pts = t; s.tidy = true; repaint(); } else save(); });
+  if (t) { s.pts = t; s.tidy = true; repaint(); } else save(); }
+cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 cv.addEventListener('click', e => { if (tool === 'text') addTag(e.clientX, e.clientY); });
 
 let sel = null, drag = null;
@@ -265,12 +276,15 @@ function moved(o, f){   // a new op with every point passed through f
 console.assert((() => { const o = { shape: { k: 'ellipse', x: 0, y: 0, w: 100, h: 50 } }, m = moved(o, p => ({ x: p.x * 2 + 10, y: p.y + 5 })).shape;
   return m.x === 10 && m.w === 200 && m.y === 5 && m.h === 50 && hits(o, { x: 50, y: 25 }) && !hits(o, { x: 120, y: 25 }) && o.shape.w === 100; })(), 'select self-check');
 const HANDLES = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
-const selBox = $('#sel'); selBox.innerHTML = HANDLES.map(([hx, hy]) => `<i data-h="${hx},${hy}" style="left:${(hx + 1) * 50}%;top:${(hy + 1) * 50}%;cursor:${hx * hy > 0 ? 'nwse' : hx * hy < 0 ? 'nesw' : hx ? 'ew' : 'ns'}-resize"></i>`).join('');
+const selBox = $('#sel'); selBox.innerHTML = '<button class="del">삭제</button>' + HANDLES.map(([hx, hy]) => `<i data-h="${hx},${hy}" style="left:${(hx + 1) * 50}%;top:${(hy + 1) * 50}%;cursor:${hx * hy > 0 ? 'nwse' : hx * hy < 0 ? 'nesw' : hx ? 'ew' : 'ns'}-resize"></i>`).join('');
 function showSel(){ const o = sel != null && ops[sel]; selBox.classList.toggle('on', !!o); if (!o) return; selBox.classList.toggle('bare', o.shape?.k === 'arrow'); const b = bbox(o), pad = 6;
   Object.assign(selBox.style, { left: b.x - pad + 'px', top: b.y - pad + 'px', width: b.w + pad * 2 + 'px', height: b.h + pad * 2 + 'px' }); }
 cv.addEventListener('pointerdown', e => { if (tool !== 'select') return; const p = { x: e.clientX, y: e.clientY };
   sel = pick(p); showSel(); if (sel == null) return;
   try { cv.setPointerCapture(e.pointerId); } catch (_) {} drag = { mode: 'move', orig: ops[sel], sx: p.x, sy: p.y, done: false }; });
+function delSel(){ if (sel == null) return; snap(); ops.splice(sel, 1); sel = null; repaint(); }
+selBox.querySelector('.del').addEventListener('pointerdown', e => e.stopPropagation());
+selBox.querySelector('.del').onclick = delSel;
 selBox.addEventListener('pointerdown', e => { const h = e.target.dataset.h; if (!h || sel == null) return; e.stopPropagation(); try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
   const [hx, hy] = h.split(',').map(Number), b = bbox(ops[sel]);
   drag = { mode: 'size', hx, hy, orig: ops[sel], b, ax: hx > 0 ? b.x : b.x + b.w, ay: hy > 0 ? b.y : b.y + b.h, done: false }; });
@@ -281,10 +295,11 @@ addEventListener('pointermove', e => {
   if (drag.mode === 'move') { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; f = p => ({ x: p.x + dx, y: p.y + dy }); }
   else { const { hx, hy, b, ax, ay } = drag, safe = v => Math.abs(v) < .05 ? Math.sign(v || 1) * .05 : v;
     let sx = hx ? safe((e.clientX - ax) / ((hx > 0 ? b.x + b.w : b.x) - ax || 1)) : 1, sy = hy ? safe((e.clientY - ay) / ((hy > 0 ? b.y + b.h : b.y) - ay || 1)) : 1;
-    if (e.shiftKey || drag.orig.shape?.k === 'icon') { const k = Math.max(hx ? Math.abs(sx) : 0, hy ? Math.abs(sy) : 0); sx = Math.sign(sx) * k; sy = Math.sign(sy) * k; }
+    if (e.shiftKey || lock || drag.orig.shape?.k === 'icon') { const k = Math.max(hx ? Math.abs(sx) : 0, hy ? Math.abs(sy) : 0); sx = Math.sign(sx) * k; sy = Math.sign(sy) * k; }
     f = p => ({ x: ax + (p.x - ax) * sx, y: ay + (p.y - ay) * sy }); }
   ops[sel] = moved(drag.orig, f); paint(); });
-addEventListener('pointerup', () => { if (!drag) return; const d = drag.done; drag = null; if (d) save(); });
+const dragEnd = () => { if (!drag) return; const d = drag.done; drag = null; if (d) save(); };
+addEventListener('pointerup', dragEnd); addEventListener('pointercancel', dragEnd);
 function targetAt(p, not){   // a word or a shape under p that an arrow end can hold on to
   for (const t of sk.tags) { const b = targetBox('t:' + t.id); if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return 't:' + t.id; }
   for (let i = ops.length - 1; i >= 0; i--) { const o = ops[i]; if (o.id !== not && o.shape?.k !== 'arrow' && hits(o, p)) return o.id; } return null; }
@@ -296,22 +311,23 @@ cv.addEventListener('pointerdown', e => { if (!['box', 'oval', 'arrow'].includes
   ops.push(o); make = { o, p }; });
 addEventListener('pointermove', e => { if (!make) return; const { o, p } = make, q = { x: e.clientX, y: e.clientY }, s = o.shape;
   if (s.k === 'arrow') { s.b = q; s.to = targetAt(q); if (s.to && s.to === s.from) s.to = null; }
-  else { let w = q.x - p.x, h = q.y - p.y; if (e.shiftKey) { const k = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * k; h = Math.sign(h || 1) * k; }
+  else { let w = q.x - p.x, h = q.y - p.y; if (e.shiftKey || lock) { const k = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * k; h = Math.sign(h || 1) * k; }
     Object.assign(s, { x: Math.min(p.x, p.x + w), y: Math.min(p.y, p.y + h), w: Math.abs(w), h: Math.abs(h) }); }
   paint(); });
-addEventListener('pointerup', () => { if (!make) return; const s = make.o.shape; make = null;
+const makeEnd = () => { if (!make) return; const s = make.o.shape; make = null;
   const tiny = s.k === 'arrow' ? Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) < 10 && !(s.from && s.to) : s.w < 6 && s.h < 6;
-  if (tiny) { ops.pop(); past.pop(); paint(); } else save(); });   // a click without a drag leaves nothing behind
+  if (tiny) { ops.pop(); past.pop(); paint(); } else save(); };   // a click without a drag leaves nothing behind
+addEventListener('pointerup', makeEnd); addEventListener('pointercancel', makeEnd);
 
 addEventListener('keydown', e => { if (e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if ((e.key === 'Delete' || e.key === 'Backspace') && sel != null) { e.preventDefault(); snap(); ops.splice(sel, 1); sel = null; repaint(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel != null) { e.preventDefault(); delSel(); }
   if (e.key === 'Escape') { sel = null; showSel(); }
   const k = e.key.toLowerCase(); if (k === 'i') { $('#iconBtn').click(); return; }
   const t = { v: 'select', p: 'pen', e: 'erase', t: 'text', r: 'box', o: 'oval', a: 'arrow' }[k]; if (t) document.querySelector(`[data-t="${t}"]`).click(); });
 
 // ---------- tags: move by dragging, double-click to edit, empty text removes ----------
 function addTag(x, y){ snap(); const t = { id: Math.random().toString(36).slice(2, 9), text: '', x, y, note: true }; sk.tags.push(t); drawTags(); edit(t.id, true); }
-function edit(id, fresh){ const el = board.querySelector(`[data-id="${id}"]`); if (!el) return; if (!fresh) snap(); el.contentEditable = 'true'; el.focus(); getSelection().selectAllChildren(el); }
+function edit(id, fresh){ const el = board.querySelector(`[data-id="${id}"]`); if (!el || el.isContentEditable) return; if (!fresh) snap(); el.contentEditable = 'true'; el.focus(); getSelection().selectAllChildren(el); }
 function drawTags(){
   board.querySelectorAll('.tag').forEach(e => e.remove());
   for (const t of sk.tags) { const el = document.createElement('div'); el.className = 'tag' + (t.note ? ' note' : ''); el.dataset.id = t.id;
@@ -319,9 +335,12 @@ function drawTags(){
 }
 let mv = null;
 board.addEventListener('pointerdown', e => { const el = e.target.closest('.tag'); if (!el || el.isContentEditable) return;
-  const t = sk.tags.find(x => x.id === el.dataset.id); mv = { t, el, dx: e.clientX - t.x, dy: e.clientY - t.y }; el.setPointerCapture(e.pointerId); });
+  const t = sk.tags.find(x => x.id === el.dataset.id); mv = { t, el, dx: e.clientX - t.x, dy: e.clientY - t.y, x0: t.x, y0: t.y }; try { el.setPointerCapture(e.pointerId); } catch (_) {} });
 board.addEventListener('pointermove', e => { if (!mv) return; if (!mv.moved) { mv.moved = true; snap(); } mv.t.x = e.clientX - mv.dx; mv.t.y = e.clientY - mv.dy; mv.el.style.left = mv.t.x + 'px'; mv.el.style.top = mv.t.y + 'px'; paint(); });
-board.addEventListener('pointerup', () => { if (mv) { mv = null; save(); } });
+let lastTap = null;
+const tagEnd = () => { if (!mv) return; const m = mv; mv = null; if (m.moved) { save(); return; }
+  const now = performance.now(); if (lastTap?.id === m.t.id && now - lastTap.t < 400) { lastTap = null; edit(m.t.id); } else lastTap = { id: m.t.id, t: now }; };
+board.addEventListener('pointerup', tagEnd); board.addEventListener('pointercancel', tagEnd);
 board.addEventListener('dblclick', e => { const el = e.target.closest('.tag'); if (el) edit(el.dataset.id); });
 board.addEventListener('focusout', e => { const el = e.target.closest('.tag'); if (!el) return; el.contentEditable = 'false';
   const t = sk.tags.find(x => x.id === el.dataset.id), v = el.textContent.trim();
@@ -334,6 +353,7 @@ $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t
   if (tool !== 'select') { sel = null; showSel(); } });
 $('#wipe').onclick = () => { snap(); ops.length = 0; base = null; sel = null; sk.tags = sk.tags.filter(t => t.from); repaint(); };   // Ctrl+Z brings it back
 $('#undo').onclick = undo;
+let lock = false; $('#lock').onclick = () => { lock = !lock; $('#lock').setAttribute('aria-pressed', lock); };
 const SETS = 'tabler,lucide,ph,mingcute,ri,mdi,material-symbols,healthicons';   // free, permissive sets; line styles first, they read as sketches
 const JOSA = /(으로|에서|에게|로|에|을|를|이|가|은|는|의|와|과|도|들)$/, enCache = {}, iconCache = {};
 async function toEnglish(term){
@@ -378,6 +398,36 @@ const FIX = { doodle: ['보정 · 낙서', '펜 선은 매끄럽게, 네모·원
 const showFix = () => { const b = $('#fix'); b.textContent = FIX[fix][0]; b.title = FIX[fix][1] + ' (누르면 바뀌어요)'; b.setAttribute('aria-pressed', fix !== 'off'); };
 $('#fix').onclick = () => { fix = sk.fix = { doodle: 'clean', clean: 'off', off: 'doodle' }[fix]; showFix(); save(); };
 showFix();
+let owner = null, penSeen = false, taps = null; const downs = new Map();
+function cancelWork(){   // a second finger landed: drop what the first one started
+  if (stroke) { ops.pop(); past.pop(); stroke = null; }
+  if (make) { ops.pop(); past.pop(); make = null; }
+  if (drag) { if (drag.done) { ops[sel] = drag.orig; past.pop(); } drag = null; }
+  if (mv) { if (mv.moved) { mv.t.x = mv.x0; mv.t.y = mv.y0; past.pop(); drawTags(); } mv = null; }
+  paint(); }
+addEventListener('pointerdown', e => {
+  downs.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+  if (e.pointerType === 'pen') penSeen = true;
+  if (!board.contains(e.target)) return;   // toolbars and drawers work as usual
+  const touch = e.pointerType === 'touch';
+  if (touch && penSeen && tool !== 'select') { e.stopPropagation();   // fingers don't draw once a Pencil is in use: a palm is ignored, finger taps still undo
+    if (owner == null || downs.get(owner) === undefined) { taps ||= { n: 0, t0: performance.now(), moved: false }; taps.n++; } return; }
+  if (owner == null || owner === e.pointerId) { owner = e.pointerId; return; }
+  if (e.pointerType === 'pen') { cancelWork(); owner = e.pointerId; return; }   // the Pencil wins over a finger
+  e.stopPropagation(); if (!touch) return;
+  if (!taps) { cancelWork(); taps = { n: 1, t0: downs.get(owner)?.t ?? performance.now(), moved: false }; }
+  taps.n++;
+}, true);
+addEventListener('pointermove', e => {
+  const d = downs.get(e.pointerId); if (taps && d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) taps.moved = true;
+  if (owner != null && e.pointerId !== owner) e.stopPropagation(); }, true);
+const pointerGone = e => {
+  downs.delete(e.pointerId);
+  if (owner != null && e.pointerId !== owner) e.stopPropagation(); else setTimeout(() => { if (owner === e.pointerId) owner = null; }, 0);   // after the tool has seen its own lift
+  if (taps && !downs.size) { const t = taps; taps = null; if (t.n >= 2 && !t.moved && performance.now() - t.t0 < 450) (t.n >= 3 ? redo : undo)(); }
+};
+addEventListener('pointerup', pointerGone, true); addEventListener('pointercancel', pointerGone, true);
+
 $('#png').onclick = () => {
   const d = devicePixelRatio || 1, out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
   const o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);

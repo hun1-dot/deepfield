@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <title>Deepfield — 아이디어 심층 군집</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
 <meta name="description" content="흩어진 아이디어 조각을 던지면 Wikipedia · Wikidata · Atlas Obscura에서 배경 지식과 논쟁점을 끌어와 의미가 가까운 것끼리 점 구름으로 묶어주는 아이디어 발상 도구.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{--bg:#efefee;--fg:#141414;--dim:#7c7c78;--line:#00000017;--panel:#f6f6f4f0}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.55 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow:hidden}
-canvas{position:fixed;inset:0;display:block;cursor:grab}
+canvas{position:fixed;inset:0;display:block;cursor:grab;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
+.touch input,.touch textarea{font-size:16px!important}   /* under 16px iOS zooms the page on focus */
 canvas.drag{cursor:grabbing} canvas.point{cursor:pointer}
 .mono{font-family:Pretendard,"Malgun Gothic",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;font-size:12px;font-weight:500}
 #brand{position:fixed;left:28px;top:24px;pointer-events:none}
@@ -617,13 +620,27 @@ function frame(t){
 // ---------- interaction ----------
 let down = null, grab = null;
 const overTrash = () => { const r = $('#trash').getBoundingClientRect(); return Math.hypot(mouse.x - r.x - r.width / 2, mouse.y - r.y - r.height / 2) < 60; };
+const fingers = new Map(); let pinch = null;
 cv.addEventListener('pointerdown', e => {
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) {   // second finger: pinch to zoom; whatever the first finger began is off
+    const [a, b] = [...fingers.values()], [wx, wy] = toWorld((a.x + b.x) / 2, (a.y + b.y) / 2);
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: cam.z, wx, wy };
+    if (down) { down.moved = true; down.item = null; } grab = null; document.body.classList.remove('dragging'); $('#trash').classList.remove('hot'); return; }
+  if (pinch) return;
+  mouse.x = e.clientX; mouse.y = e.clientY; [mouse.wx, mouse.wy] = toWorld(e.clientX, e.clientY);
+  if (e.pointerType !== 'mouse') hoverAt(e);
   const F = ideas.find(i => i.id === focusId);
-  down = {x: e.clientX, y: e.clientY, cx: tcam.x, cy: tcam.y, moved: false,
+  down = {id: e.pointerId, x: e.clientX, y: e.clientY, cx: tcam.x, cy: tcam.y, moved: false,
     item: hoverK?.kind === 'user' ? {idea: F, kw: hoverK} : !hoverK && hoverI ? {idea: hoverI} : null};
-  cv.setPointerCapture(e.pointerId);
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
 });
 cv.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch) { if (fingers.size < 2) return; const [a, b] = [...fingers.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const z = Math.min(4, Math.max(.25, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+    cam.z = tcam.z = z; cam.x = tcam.x = pinch.wx - (mx - W/2) / z; cam.y = tcam.y = pinch.wy - (my - H/2) / z; return; }   // the point under the fingers stays under them
+  if (down && e.pointerId !== down.id) return;
   mouse.x = e.clientX; mouse.y = e.clientY; [mouse.wx, mouse.wy] = toWorld(e.clientX, e.clientY);
   if (down) {
     const dx = e.clientX - down.x, dy = e.clientY - down.y;
@@ -633,6 +650,9 @@ cv.addEventListener('pointermove', e => {
     } else if (down.moved) { tcam.x = cam.x = down.cx - dx / cam.z; tcam.y = cam.y = down.cy - dy / cam.z; cv.className = 'drag'; }
     return;
   }
+  hoverAt(e);
+});
+function hoverAt(e){
   hoverK = kwHits.find(h => e.clientX > h.x && e.clientX < h.x + h.w && e.clientY > h.y && e.clientY < h.y + h.h)?.kw || null;
   hoverI = null; hoverC = null; let snap = 26 / cam.z;
   if (hoverK) { cv.className = 'point'; $('#tip').classList.remove('on'); return; }
@@ -650,9 +670,12 @@ cv.addEventListener('pointermove', e => {
       : `<span class="muted">${hoverI.status === 'loading' ? '깊이를 끌어오는 중…' : '연결된 문서 없음'}</span>`}`;
     tip.style.left = Math.min(e.clientX + 16, W - 300) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; tip.classList.add('on');
   } else tip.classList.remove('on');
-});
+}
 cv.addEventListener('pointerleave', () => { mouse.wx = mouse.wy = -1e4; hoverC = hoverI = null; $('#tip').classList.remove('on'); });
-cv.addEventListener('pointerup', () => {
+const lift = e => { fingers.delete(e.pointerId); if (pinch && !fingers.size) { pinch = null; down = null; cv.className = ''; } };
+cv.addEventListener('pointercancel', e => { if (down) down.moved = true; grab = null; lift(e); if (!fingers.size) up(); });   // Safari took the gesture: tidy up, act on nothing
+cv.addEventListener('pointerup', e => { const was = pinch || (down && e.pointerId !== down.id); lift(e); if (!was) up(); });
+function up(){
   getTranslator()?.catch(() => {});
   if (down && !down.moved) {
     $('#tip').classList.remove('on');
@@ -665,7 +688,7 @@ cv.addEventListener('pointerup', () => {
   if (grab && overTrash()) grab.kw ? removeNote(grab.idea, grab.kw.i) : removeIdea(grab.idea.id);
   grab = null; document.body.classList.remove('dragging'); $('#trash').classList.remove('hot');
   down = null; cv.className = hoverC ? 'point' : '';
-});
+}
 // deletes are undoable for a few seconds
 let undoFn = null, toastT;
 function toast(msg, undo){
