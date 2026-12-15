@@ -227,11 +227,11 @@ input{caret-color:var(--fg)}
 .ghost{position:fixed;z-index:30;pointer-events:none;white-space:nowrap;letter-spacing:-.02em;color:var(--fg);line-height:1.2}
 /* step 1 dot sphere: drawn in the wrap so it sways and leans with the camera */
 #s1{overflow-x:hidden}
-#s1 .wrap{position:relative;padding-top:max(22vh,300px)}
+#s1 .wrap{position:relative;padding-top:calc(50vh - 34px)}
 #orb{position:absolute;left:50%;top:0;width:100vw;height:100vh;translate:-50% 0;pointer-events:none;z-index:-1}
 #s1 .wrap > :not(#orb){transition:opacity .35s var(--ease)}
 #s1.burst .wrap > :not(#orb){opacity:0;pointer-events:none}
-@media (max-width:600px){#s1 .wrap{padding-top:max(16vh,220px)}}
+#s1 h2,#s1 ul{position:relative}#s1 li{background:#fafaf8e6}#s1 #topic{position:relative;background:#fafaf8d0;backdrop-filter:blur(2px)}
 /* step 1 is the dark room: white dots, white words */
 #s1{background:#fafaf8;color:#141414;color-scheme:light}
 #s1 p.sub{color:#85857f}
@@ -852,8 +852,8 @@ const ov = { on: false, k: 0, a: 0, cloud: [] }, motes = [];
 function ovOpen(){ if (!st.nodes.length) return; if (weave.from) weaveEnd(); deselect(); ov.on = true; document.body.classList.add('ov');
   const roots = st.nodes.filter(n => !n.parent);
   $('#ovstats b').textContent = roots.map(n => n.text).join(' · ');
-  const g = sylls(); ov.cloud = st.nodes.flatMap(n => { const w = weight(n), own = [...n.text.replace(/\s/g, '')], R = (n.parent ? 34 : 80) + w * 9;
-    return Array.from({ length: Math.min(80, n.parent ? 6 + w * 4 : 26 + w * 2) }, () => { const u = Math.random() * 2 - 1, t = Math.random() * 7, q = Math.sqrt(1 - u * u), r = R * (.55 + .45 * Math.random());
+  const g = sylls(); ov.cloud = st.nodes.flatMap(n => { const w = weight(n), own = [...n.text.replace(/\s/g, '')], R = (n.parent ? 70 : 160) + w * 16;
+    return Array.from({ length: Math.min(120, n.parent ? 10 + w * 6 : 50 + w * 3) }, () => { const u = Math.random() * 2 - 1, t = Math.random() * 7, q = Math.sqrt(1 - u * u), r = R * (.55 + .45 * Math.random());
       return { id: n.id, ox: q * Math.cos(t) * r, oy: u * r, oz: q * Math.sin(t) * r, ch: Math.random() < .6 ? pick(own) : pick(g) }; }); });
   $('#ovstats span').textContent = `단어 ${st.nodes.length} · 줄기 ${roots.length} · 아이디어 ${st.ideas.length}`; }
 function ovClose(){ ov.on = false; document.body.classList.remove('ov'); }
@@ -863,7 +863,7 @@ function drawOverview(){
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const pts = new Map(), depth = n => pathOf(n).length - 1, maxD = Math.max(1, ...st.nodes.map(depth));
   const xs = st.nodes.map(n => n.x || 0), ys = st.nodes.map(n => n.y || 0), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const R = Math.max(160, ...st.nodes.map(n => Math.hypot((n.x || 0) - cx, (n.y || 0) - cy))), S = Math.min(W, H * .8) * .5 / R;
+  const R = Math.max(160, ...st.nodes.map(n => Math.hypot((n.x || 0) - cx, (n.y || 0) - cy))), S = Math.min(W, H * .8) * .62 / (R + 120);
   const hash = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return ((h >>> 0) % 1000) / 1000; };
   const ang = ov.a * e, tilt = .38 * e, ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(tilt), stt = Math.sin(tilt);
   const proj = (x, y, z) => { const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y1 = y * ct - z1 * stt, z2 = y * stt + z1 * ct, p = 900 / (900 + z2 * S);
@@ -876,7 +876,7 @@ function drawOverview(){
   const zOf = new Map(st.nodes.map(n => [n.id, (depth(n) - maxD / 2) * 90 + (hash(n.id) - .5) * 160]));
   ctx.font = `500 10px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#141414';
   for (const c of ov.cloud) { const n = byId(c.id); if (!n) continue;
-    const q = at((n.x || 0) + c.ox * e, (n.y || 0) + c.oy * e, zOf.get(c.id) + c.oz), s2 = Math.max(.5, q.p * .95);
+    const q = at((n.x || 0) + c.ox * e, (n.y || 0) + c.oy * e, zOf.get(c.id) + c.oz), s2 = Math.max(.5, q.p * .85);
     ctx.globalAlpha = e * Math.min(.6, .08 + .5 * q.p * q.p * q.p); ctx.setTransform(DPR * s2, 0, 0, DPR * s2, DPR * q.x, DPR * q.y); ctx.fillText(c.ch, 0, 0); }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.textAlign = 'start';
   ln(.3, .8); ctx.beginPath(); for (const n of st.nodes) { const a = n.parent && pts.get(n.parent), b = pts.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } ctx.stroke();
@@ -1120,23 +1120,23 @@ function renderBoards(){
 }
 // step 1: a breathing dot sphere; typing stirs it, Enter bursts it and the dots regroup into your word
 const orb = (() => {
-  const cv = $('#orb'), c = cv.getContext('2d'), small = innerWidth < 600, N = small ? 200 : 320, P = [], pm = { x: -999, y: -999 };
+  const cv = $('#orb'), c = cv.getContext('2d'), small = innerWidth < 600, N = small ? 240 : 420, P = [], pm = { x: -999, y: -999 };
   addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); if (!r.width) return; pm.x = (e.clientX - r.left) * W / r.width; pm.y = (e.clientY - r.top) * H / r.height; }, { passive: true });
   let W = 0, H = 0, dpr = 1, R = 100, cx = 0, cy = 0, mode = 'orb', energy = 0, raf = 0, rot = 0, t = 0, S = 0, frames = 0;
-  for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;   // Fibonacci sphere
-    P.push({ ux: Math.cos(a) * r, uy: y, uz: Math.sin(a) * r, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, ox: 0, oy: 0, k: .05 + Math.random() * .08, al: .5, sz: 1, ch: pick(GLYPHS) }); }
+  for (let i = 0; i < N; i++) { const u = Math.random() * 7, v = Math.random() * 7, rr = .72 + .28 * Math.cos(v);   // torus, loosely scattered
+    P.push({ ux: rr * Math.cos(u) * .78, uy: rr * Math.sin(u), uz: .28 * Math.sin(v), x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, ox: 0, oy: 0, k: .05 + Math.random() * .08, al: .5, sz: 1, ch: Math.random() < .25 ? pick(GLYPHS) + pick(GLYPHS) : pick(GLYPHS) }); }
   function size(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
-    R = innerWidth < 600 ? 66 : 96; cx = W / 2; cy = Math.max(R + 20, $('#topic').offsetTop - R - 60); }
+    R = Math.min(W * .46, H * .4); cx = W / 2; cy = H / 2; }
   function draw(){
     t += .016; rot += .0045 + energy * .02; energy *= .94; frames++;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#141414'; c.font = `500 10px ${FAM}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const cr = Math.cos(rot), sr = Math.sin(rot);
+    const tw = .5 + .55 * Math.sin(rot * .5), cr = Math.cos(tw), sr = Math.sin(tw);   // sways, never goes edge-on
     for (const p of P) {
       if (mode === 'orb') {
         const x = p.ux * cr - p.uz * sr, z = p.ux * sr + p.uz * cr, y = p.uy;
         const n = .07 * Math.sin(3 * p.ux + t * 1.3) * Math.cos(3 * p.uy + t) + .05 * Math.sin(2 * p.uz + t * .7) + energy * (Math.random() - .5) * .14;
         const rr = R * (1 + n + energy * .05), k = 3 / (3 - z);
-        p.tx = cx + x * rr * k; p.ty = cy + y * rr * k; p.al = .06 + .84 * ((z + 1) / 2) ** 3; p.sz = (small ? .9 : 1.05) * k;
+        p.tx = cx + x * rr * k; p.ty = cy + y * rr * k; p.al = .06 + .84 * ((z + 1) / 2) ** 3; p.sz = (small ? .8 : .92) * k;
         // letters near the pointer lean away, then spring back
         const dx = p.tx - pm.x, dy = p.ty - pm.y, d = Math.hypot(dx, dy) || 1, push = d < 120 ? (1 - d / 120) * 48 : 0;
         p.ox += (dx / d * push - p.ox) * .18; p.oy += (dy / d * push - p.oy) * .18;
