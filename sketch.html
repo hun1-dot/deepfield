@@ -58,7 +58,13 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
 .touch #sel .del{display:block}
 .touch #sel i{width:16px;height:16px;margin:-9px 0 0 -9px}   /* bigger handles for a fingertip */
 @media (max-width:900px){#side{width:170px}#side .trail,#side .note{display:none}}   /* iPad portrait keeps the picked words */
-@media (max-width:600px){#side{display:none}}
+@media (max-width:600px){   /* phone: picked words are already on the board */
+  #side{display:none}
+  #brand{left:14px;top:12px}
+  #acts{left:10px;right:10px;top:40px;overflow-x:auto;scrollbar-width:none}#acts button{flex:none;font-size:12px;padding:5px 10px}
+  #tools{left:8px;right:8px;bottom:10px;transform:none;overflow-x:auto;scrollbar-width:none;gap:1px}#tools button{flex:none;padding:7px 7px}#tools .gap{margin:4px 1px}#tools kbd{display:none}
+  #icons{left:10px;right:10px;width:auto;top:84px;bottom:70px}
+}
 </style>
 </head>
 <body>

@@ -77,6 +77,18 @@ body.open #panel{transform:none}
 .bridge small{display:block;color:var(--dim)}
 .muted{color:var(--dim);font-size:12.5px}
 a.out{color:var(--dim);font-size:12.5px}
+@media (max-width:600px){   /* phone */
+  #brand{left:16px;top:14px}#brand p{display:none}
+  #controls{left:16px;right:16px;top:44px;flex-wrap:wrap;gap:6px 8px}
+  #controls label{gap:6px}#controls label small{display:none}input[type=range]{width:90px}
+  #controls button{padding:5px 10px;font-size:11px;background:#efefeee6}
+  #credit{top:auto;bottom:8px;left:16px;right:16px;max-width:none;font-size:10px;line-height:1.35}
+  #bar,body.open #bar{left:50%;width:calc(100vw - 32px);bottom:52px}#bar small{display:none}
+  #panel{width:100%;padding:20px 18px 60px}
+  #trash{bottom:130px}
+  #toast{top:auto;bottom:130px;white-space:nowrap}
+}
+.touch #close{font-size:0}.touch #close::after{content:"닫기";font-size:12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -387,7 +399,8 @@ function assignTargets(c, base){
 }
 
 // ---------- particles ----------
-let cam = {x: 0, y: 0, z: 1}, tcam = {...cam}, time = 0;
+const HOME_Z = innerWidth < 600 ? .6 : 1;   // a phone sees the whole cloud at a smaller scale
+let cam = {x: 0, y: 0, z: HOME_Z}, tcam = {...cam}, time = 0;
 const toWorld = (sx, sy) => [(sx - W/2) / cam.z + cam.x, (sy - H/2) / cam.z + cam.y];
 function spawn(idea, x, y){
   idea._p = Array.from({length: PER}, () => ({ x: x + (Math.random() - .5) * 20, y: y + (Math.random() - .5) * 20,
@@ -477,7 +490,7 @@ function focusIdea(m){
   focusId = openId = m.id; layoutKeywords();
   const [ax, ay] = anchor(m._c, m); tcam.z = 2.2; tcam.x = ax + 210 / 2.2; tcam.y = ay; renderPanel();
 }
-function unfocus(){ if (focusId) { focusId = null; layoutKeywords(); tcam.z = 1; } closePanel(); }
+function unfocus(){ if (focusId) { focusId = null; layoutKeywords(); tcam.z = HOME_Z; } closePanel(); }
 const anchor = (c, m) => { const k = c.members.length, i = c.members.indexOf(m), a = i / k * 6.283 - 1.571, r = k === 1 ? 0 : c.R * .55;
   return [c.x + Math.cos(a) * r, c.y + Math.sin(a) * r]; };
 
@@ -699,7 +712,7 @@ $('#undo').onclick = () => { undoFn?.(); undoFn = null; $('#toast').classList.re
 function removeIdea(id){
   const at = ideas.findIndex(i => i.id === id); if (at < 0) return;
   const [idea] = ideas.splice(at, 1), c = idea._c;
-  if (focusId === id) { focusId = null; tcam.z = 1; }
+  if (focusId === id) { focusId = null; tcam.z = HOME_Z; }
   if (openId === id) openId = c?.members.find(m => m.id !== id)?.id || null;
   save(); recluster(); if (!openId) closePanel();
   toast(`'${idea.text}' 버림`, () => { ideas.splice(at, 0, idea); save(); recluster(); });
@@ -719,6 +732,7 @@ function addIdea(text){
   const idea = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), text, status: 'loading'};
   ideas.push(idea); spawn(idea, ...toWorld(W / 2, H - 60)); save(); recluster(); enqueue(idea);
 }
+if (innerWidth < 600) $('#in').placeholder = '아이디어 조각을 적고 Enter';
 $('#in').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.value.split(/\n|;/).forEach(addIdea); e.target.value = ''; }
 });

@@ -106,6 +106,17 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
 .touch #tools,.touch #tools button{opacity:1!important}
 .touch .node .pk,.touch .node .x{font-size:21px;padding:6px 10px}
 .touch input,.touch textarea{font-size:16px!important}   /* under 16px iOS zooms the page on focus and stays zoomed */
+@media (max-width:600px){   /* phone */
+  #brand{left:16px;top:14px}
+  #tools{left:16px;right:16px;top:44px;gap:6px;flex-wrap:wrap}#tools button{padding:4px 10px;font-size:12px}
+  #tray{left:16px;top:84px;max-width:calc(100vw - 32px)}
+  #card{display:none}
+  #bar{width:calc(100vw - 24px);bottom:14px}
+  #lenses{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}#lenses button{flex:none;font-size:12px;padding:4px 10px}
+  #memo{left:12px;right:12px;width:auto;bottom:112px}#memo textarea{height:46px;resize:none;transition:height .2s}#memo textarea:focus{height:110px}
+  #duo{top:12px;width:calc(100vw - 24px);max-height:calc(100vh - 24px);padding:14px}#duo .cols{grid-template-columns:1fr}
+  #toast{top:auto;bottom:180px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -229,7 +240,7 @@ function renderDrawer(){
 
 const FOCUS_Z = 1.45;   // selecting a word zooms in so its fragments read clearly
 function select(id){ st.sel = id; render(); centerOn(byId(id), FOCUS_Z); showFrags(byId(id)); showCard(byId(id)); }
-function centerOn(n, z){ if (!n) return; if (z) tcam.z = z; tcam.x = innerWidth * .3 - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
+function centerOn(n, z){ if (!n) return; if (z) tcam.z = innerWidth < 600 ? Math.min(z, .85) : z; tcam.x = innerWidth * (innerWidth < 600 ? .18 : .3) - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
 function deselect(){ st.sel = null; clearFrags(); showCard(null); render();
   const cx = (innerWidth / 2 - tcam.x) / tcam.z, cy = (innerHeight / 2 - tcam.y) / tcam.z; tcam.z = 1; tcam.x = innerWidth / 2 - cx; tcam.y = innerHeight / 2 - cy; }
 function applyCam(){ Object.assign(tcam, cam); }
