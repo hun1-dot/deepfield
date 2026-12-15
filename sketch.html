@@ -34,8 +34,8 @@ button{transition:background .15s,border-color .15s,color .25s,scale .15s var(--
 #idea small{display:block;font-size:12px;font-weight:500;color:var(--dim);margin-bottom:4px;letter-spacing:0}
 #idea:empty{display:none}
 @keyframes camin{from{scale:1.25;opacity:0;filter:blur(10px)}}
-#board,#idea{animation:camin 1s cubic-bezier(.22,1,.36,1)}
-@media (prefers-reduced-motion:reduce){#board,#idea{animation:none}}
+#board{animation:camin 1s cubic-bezier(.22,1,.36,1)}#idea small{animation:fadein .5s .2s ease backwards}@keyframes fadein{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#board,#idea small{animation:none}}
 #done{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
 @media (max-width:1000px){body #acts{top:auto;bottom:72px}}
 @media (max-width:600px){#idea{top:74px;font-size:16px}body #acts{bottom:64px;top:auto}}

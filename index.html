@@ -221,6 +221,7 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
 @keyframes blink{50%{opacity:0}}
 .frag.wait::after{content:"";position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;border:2px dotted #9a9a96;animation:spin 7s linear infinite;pointer-events:none}
 @keyframes spin{to{rotate:1turn}}
+.ghost{position:fixed;z-index:30;pointer-events:none;white-space:nowrap;letter-spacing:-.02em;color:var(--fg);line-height:1.2}
 #s4i{background:#fff}
 #s4i .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
 #s4i h2{font-size:clamp(24px,4.4vw,40px);font-weight:800;letter-spacing:-.03em;max-width:780px}
@@ -794,6 +795,21 @@ function typeIn(el, text, ms = 55){
   let i = 0; el.textContent = ''; el._ti = setInterval(() => { el.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(el._ti); }, ms);
 }
 
+// ---------- morph: a word leaves one screen and lands as part of the next ----------
+// centre of an element's text (not its padded box), where it will sit once its screen has finished zooming to 1 (screens zoom about the viewport centre)
+function spot(el){ const rg = document.createRange(); rg.selectNodeContents(el.firstChild?.nodeType === 3 ? el.firstChild : el);
+  const r = rg.getBoundingClientRect(), sc = el.closest('.screen'), k = sc ? parseFloat(getComputedStyle(sc).scale) || 1 : 1;
+  return { x: innerWidth / 2 + (r.left + r.width / 2 - innerWidth / 2) / k, y: innerHeight / 2 + (r.top + r.height / 2 - innerHeight / 2) / k, size: parseFloat(getComputedStyle(el).fontSize) }; }
+// draw the text at its landing size, start it scaled to the source; the real target stays hidden until it lands
+function flyText(text, from, to, { ms = 850, delay = 0, weight = 800, hide, land } = {}){
+  if (still) return land?.();
+  const g = document.createElement('div'); g.className = 'ghost'; g.textContent = text; g.style.fontSize = to.size + 'px'; g.style.fontWeight = weight;
+  document.body.append(g); const w = g.offsetWidth, h = g.offsetHeight; g.style.left = to.x - w / 2 + 'px'; g.style.top = to.y - h / 2 + 'px';
+  if (hide) hide.style.visibility = 'hidden';
+  const a = g.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: from.size / to.size }, { translate: '0 0', scale: 1 }], { duration: ms, delay, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'backwards' });
+  a.onfinish = () => { g.remove(); if (hide) hide.style.visibility = ''; land?.(); };
+}
+
 // ---------- flow: 1 topic → 2 pull words → 3 combine → 4 sketch (sketch.html) ----------
 const BOARDS = 'deepfield.boards.v1', SK = 'deepfield.sketch.v1';
 const HINTS = { 1: '', 2: '단어를 눌러 펼치고, 걸리는 건 ＋로 담아요', 3: '두 개를 골라 한 줄 아이디어로' };
@@ -834,7 +850,15 @@ function renderBoards(){
 { const t = $('#topic'), s1 = $('#s1'), lean = () => { const w = s1.querySelector('.wrap'), r = t.getBoundingClientRect(), b = w.getBoundingClientRect();
     w.style.transformOrigin = `${r.left + r.width / 2 - b.left}px ${r.top + r.height / 2 - b.top}px`; s1.classList.toggle('typing', document.activeElement === t && !!t.value); };
   t.addEventListener('input', lean); t.addEventListener('blur', lean); }
-$('#topic').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || !e.target.value.trim()) return; fresh(e.target.value); e.target.value = ''; });
+$('#topic').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || !e.target.value.trim()) return;
+  const t = e.target, word = t.value.trim(), r = t.getBoundingClientRect(), cs = getComputedStyle(t), fs = parseFloat(cs.fontSize);
+  const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
+  const from = { x: r.left + parseFloat(cs.paddingLeft) + c.measureText(word).width / 2, y: r.top + r.height / 2, size: fs };
+  fresh(word); t.value = '';
+  const n = root(); if (!n || still) return;
+  camAnim?.cancel(); zoomStage(1, 1, 6, 0, 900);   // the map surfaces in place; the word does the travelling
+  flyText(word, from, { x: n.x * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
+});
 
 // step 3
 let mix = [];
@@ -847,7 +871,10 @@ function renderS3(){
   ps.forEach((n, i) => { const b = document.createElement('button'), k = mix.indexOf(n.id); b.style.position = 'relative'; b.style.animationDelay = i * 40 + 'ms';
     b.setAttribute('aria-pressed', k >= 0); if (k >= 0) b.dataset.n = k + 1;
     b.textContent = n.text; const s = document.createElement('small'); s.textContent = pathOf(n).slice(0, -1).map(x => x.text).join(' → ') || '주제'; b.append(s);
-    b.onclick = () => { mix = mix.includes(n.id) ? mix.filter(x => x !== n.id) : [...mix, n.id].slice(-2); renderS3(); if (mix.length === 2) $('#mix input')?.focus(); };
+    b.onclick = () => { const was = mix.length, at = new Map([...cards.children].map((c, j) => [ps[j]?.id, spot(c)]));
+      mix = mix.includes(n.id) ? mix.filter(x => x !== n.id) : [...mix, n.id].slice(-2); renderS3();
+      if (mix.length === 2) { $('#mix input')?.focus({ preventScroll: true });
+        if (was < 2) $('#mix').querySelectorAll('h3 span').forEach((sp, j) => flyText(byId(mix[j]).text, at.get(mix[j]), spot(sp), { ms: 700, hide: sp, land: j ? () => { knock($('#mix'), 5); pulse($('#mix h3'), 1.06); } : null })); } };
     cards.append(b); });
   const m = $('#mix'), [A, B] = mix.map(byId);
   m.classList.toggle('on', !!(A && B));
@@ -875,14 +902,16 @@ function renderIdeas(){
 }
 $('#back2').onclick = () => go(2);
 function toSketch(i){
-  const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2');
-  $('#s3').classList.add('past'); $('#s3').classList.remove('on'); s.classList.add('on'); typeIn(h2, x ? x.text : '', 38);
-  if (still) { location.href = 'sketch.html?i=' + i; return; }
-  h2.animate([{ scale: .86 }, { scale: 1 }], { duration: 1300, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
-  setTimeout(() => s.querySelector('.wrap').animate([{ scale: 1, opacity: 1 }, { scale: 1.8, opacity: 0 }], { duration: 380, easing: 'cubic-bezier(.7,0,.84,0)', fill: 'forwards' }), 1250);
-  setTimeout(() => location.href = 'sketch.html?i=' + i, 1600);
+  const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2'), line = $('#ideas').children[i]?.querySelector('span');
+  if (still || !x || !line) { location.href = 'sketch.html?i=' + i; return; }
+  const from = spot(line);
+  $('#s3').classList.add('past'); $('#s3').classList.remove('on'); h2.classList.remove('typed'); h2.textContent = x.text; s.classList.add('on');
+  flyText(x.text, from, spot(h2), { ms: 900, hide: h2 });
+  setTimeout(() => { const c = spot(h2), ph = innerWidth <= 600, top = ph ? 100 : 79, size = ph ? 16 : 20;   // sketch.html #idea span
+    h2.animate([{ translate: '0 0', scale: 1 }, { translate: `${innerWidth / 2 - c.x}px ${top - c.y}px`, scale: size / c.size }], { duration: 650, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' }); }, 1300);
+  setTimeout(() => location.href = 'sketch.html?i=' + i, 1950);
 }
-addEventListener('pageshow', e => { if (e.persisted) { $('#s4i').classList.remove('on'); $('#s4i .wrap').getAnimations().forEach(a => a.cancel()); go(3); } });
+addEventListener('pageshow', e => { if (e.persisted) { $('#s4i').classList.remove('on'); $('#s4i h2').getAnimations().forEach(a => a.cancel()); go(3); } });
 $('#copy').onclick = async () => {
   if (!st.nodes.length) return;
   const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + n.text); kids(n.id).forEach(k => walk(k, d + 1)); };
@@ -903,10 +932,12 @@ $('#timer').onclick = () => { const b = $('#timer');
 
 function go(s){
   if (s >= 2 && !st.nodes.length) s = 1;
+  const chips = () => [...$('#tray').querySelectorAll('.chips button')], cardEls = () => [...$('#cards').querySelectorAll('button')];
+  const flyBack = step === 3 && s === 2 ? cardEls().map(spot) : null, flyOut = step === 2 && s === 3 ? chips().map(spot) : null;
   const from = step; step = s; history.replaceState(null, '', '#' + s);
   $('#s1').classList.toggle('past', s > 1); $('#s3').classList.toggle('past', s > 3);
   $('#s1').classList.toggle('on', s === 1); $('#s3').classList.toggle('on', s === 3); $('#s1').classList.remove('typing');
-  if (s === 2 && from === 1) { zoomStage(.82, 1, 8, 0, 1200); setTimeout(() => knock($('#stage'), 4), 700); }   // fly in from the topic
+  if (s === 2 && from === 1) zoomStage(.82, 1, 8, 0, 1200);   // reopening a board; a new topic flies its word in instead (see #topic)
   else if (s === 2 && from === 3) zoomStage(1.3, 1, 8, 0);                                                      // pull back out to the map
   else if (s === 3 && from === 2) zoomStage(1, 1.3, 0, 8, 700);                                                 // push past the map into the cards
   else if (s === 1 && from === 2) zoomStage(1, .82, 0, 8, 700);
@@ -916,6 +947,9 @@ function go(s){
   if (s === 1) { renderBoards(); typeIn($('#t1'), '오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); }
   if (s === 2) $('#in').focus();
   if (s === 3) { deselect(); renderS3(); }
+  const words = st.picked.map(byId).filter(Boolean).map(n => n.text);
+  if (flyOut) cardEls().forEach((el, i) => flyOut[i] && flyText(words[i], { ...flyOut[i], size: 13 }, spot(el), { delay: i * 55, hide: el, land: i === words.length - 1 ? () => knock($('#s3 .wrap'), 3) : null }));
+  if (flyBack) chips().forEach((el, i) => flyBack[i] && flyText(words[i], flyBack[i], spot(el), { delay: i * 45, weight: 500, hide: el }));
 }
 $('#out').onclick = () => go(1);
 
