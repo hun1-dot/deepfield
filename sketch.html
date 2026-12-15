@@ -18,11 +18,11 @@ button{transition:background .15s,border-color .15s,color .25s,scale .15s var(--
 @keyframes reveal{from{opacity:0;translate:0 12px;filter:blur(3px)}}                   /* new text: line reveal */
 @keyframes pop{0%{scale:1}40%{scale:.8}100%{scale:1}}                                 /* like-button pop */
 #icons.on{animation:rise .35s var(--ease)}
-/* tab sliding: one dark pill glides to the chosen tool */
-#tools .pill{position:absolute;left:0;top:5px;bottom:5px;border-radius:999px;background:var(--fg);transition:translate .25s var(--ease),width .25s var(--ease);pointer-events:none}
+/* tab sliding: a white pill glides (and stretches) to the chosen tool */
+.pill{position:absolute;border-radius:999px;background:#fff;box-shadow:0 1px 2px #0000001a,0 3px 10px #00000014;transition:left .3s var(--ease),width .3s var(--ease),top .3s var(--ease),opacity .2s;pointer-events:none}
 #tools.still .pill{transition:none}
 #tools button{position:relative}
-#tools [data-t][aria-pressed=true]{background:transparent;border-color:transparent;color:var(--bg)}
+#tools [data-t][aria-pressed=true]{background:transparent;border-color:transparent;color:var(--fg);font-weight:600}
 #tools [data-t][aria-pressed=false]:hover{background:#0000000a}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -31,10 +31,10 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #brand{position:fixed;left:28px;top:24px;z-index:3}
 #brand b{font-size:13px;letter-spacing:.32em}
 #brand a{color:var(--dim);font-size:12px;margin-left:10px}
-#tools{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:4px;z-index:3;background:#fffffff2;padding:5px;border:1px solid var(--line);border-radius:999px}
+#tools{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:4px;z-index:3;background:#efefedf2;padding:5px;border:1px solid #0000000d;border-radius:999px}
 #tools button,#acts button{white-space:nowrap;padding:6px 11px}
 #tools button{border-color:transparent}#tools button kbd{font:inherit;font-size:10.5px;color:var(--dim);margin-left:4px}
-#tools button[aria-pressed=true] kbd{color:#ffffffa0}
+#iconBtn[aria-pressed=true]{background:#fff;color:var(--fg);box-shadow:0 1px 2px #0000001a}
 #tools .gap{width:1px;background:var(--line);margin:4px 3px}
 #acts{position:fixed;right:24px;top:18px;display:flex;gap:6px;z-index:3}
 #icons{position:fixed;right:24px;top:64px;bottom:80px;width:270px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;z-index:3;display:none}
@@ -371,9 +371,18 @@ board.addEventListener('keydown', e => { if (e.target.closest('.tag') && (e.key 
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tool = b.dataset.t;
   document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); board.classList.toggle('select', tool === 'select'); board.classList.toggle('place', ['box', 'oval', 'arrow'].includes(tool));
   if (tool !== 'select') { sel = null; showSel(); } movePill(); });
-function movePill(){ const b = $('#tools [data-t][aria-pressed=true]'), p = $('#tools .pill'); if (!b) return; p.style.width = b.offsetWidth + 'px'; p.style.translate = b.offsetLeft + 'px 0'; }
-movePill(); addEventListener('resize', () => { $('#tools').classList.add('still'); movePill(); });
-requestAnimationFrame(() => requestAnimationFrame(() => $('#tools').classList.remove('still')));   // place it first, glide after
+function glide(p, b){
+  if (!b) { p.style.opacity = '0'; p._x = null; return; }
+  const x = b.offsetLeft, w = b.offsetWidth, y = b.offsetTop, h = b.offsetHeight, jump = p._x == null || p._y !== y;
+  clearTimeout(p._t); Object.assign(p.style, { opacity: '1', top: y + 'px', height: h + 'px' });
+  const l = jump ? x : Math.min(x, p._x), r = jump ? x + w : Math.max(x + w, p._x + p._w);
+  p.style.left = l + 'px'; p.style.width = r - l + 'px';
+  if (l !== x || r !== x + w) p._t = setTimeout(() => { p.style.left = x + 'px'; p.style.width = w + 'px'; }, 130);
+  p._x = x; p._w = w; p._y = y;
+}
+const movePill = () => glide($('#tools .pill'), $('#tools [data-t][aria-pressed=true]'));
+const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => $('#tools').classList.remove('still')));   // place it first, glide after
+movePill(); settle(); addEventListener('resize', () => { const p = $('#tools .pill'); p._x = null; $('#tools').classList.add('still'); movePill(); settle(); });
 document.fonts?.ready.then(movePill);
 $('#wipe').onclick = () => { snap(); ops.length = 0; base = null; sel = null; sk.tags = sk.tags.filter(t => t.from); repaint(); };   // Ctrl+Z brings it back
 $('#undo').onclick = undo;
