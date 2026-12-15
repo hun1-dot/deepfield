@@ -478,7 +478,7 @@ const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('
 // ---------- layout: depth goes right, siblings stack; keeps the map deep rather than wide ----------
 const PAL = ['#f5a524', '#a78bfa', '#22c3d6', '#ec4899', '#34c759', '#e5d34a', '#ef5a4f'];
 function layout(){
-  if (st.lay !== 2) { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); st.lay = 2; }
+  if (st.lay !== 3) { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); st.lay = 3; }
   const DX = 190, DY = 21, rs = roots(); let slot = 0;
   const place = (n, d, col, root) => { const c = kids(n.id); n._c = col; n._root = root; n._leaf = !c.length; n.x = d * DX;
     const k = n.id === fragFor ? frags.length : 0, y0 = slot * DY;
@@ -1123,7 +1123,7 @@ $('#world').addEventListener('pointerover', e => { hoverId = e.target.closest('.
 $('#world').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.node')) hoverId = null; });
 $('#world').addEventListener('pointerdown', e => {
   const el = e.target.closest('.node'); if (pinch || !el || e.target.closest('.x,.pk,.wv,input')) return;
-  const n = byId(el.dataset.id); drag = { id: n.id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
+  // words are fixed: the tree keeps them in order (dragging only pans the map)
 });
 addEventListener('pointermove', e => {
   if (!drag || e.pointerId !== drag.pid) return; const n = byId(drag.id); if (!n) { drag = null; return; }
