@@ -271,6 +271,16 @@ input{caret-color:var(--fg)}
 .drawnow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:13px 16px;border-radius:12px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;font-size:15px;animation:rise .35s var(--ease)}
 .drawnow:hover{background:#d8d8d3}.drawnow[hidden]{display:none}
 .boot .screen{transition:none!important}
+.nav{position:fixed;top:14px;z-index:6;padding:8px 14px}.nav.back{left:24px}.nav.fwd{right:24px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+.nav.fwd:hover{background:#d8d8d3}.nav[hidden]{display:none}
+@media (max-width:600px){.nav{top:10px}.nav.back{left:12px}.nav.fwd{right:12px}}
+/* ideas on the map: a hollow ring, its line of text, and its sketch once drawn */
+.idea{position:absolute;width:0;height:0}
+.idea .lab2{position:absolute;left:12px;top:0;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:5px;cursor:var(--hand);padding:3px 6px;border-radius:8px;transition:background .2s}
+.idea .lab2:hover{background:#ffffff10}
+.idea p{font-size:12.5px;font-weight:700;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 3px var(--bg),0 0 6px var(--bg)}
+.idea img{width:92px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
+.idea{transition:opacity .4s}.idea.dim{opacity:.3}
 .drawnow small{font-size:11px;font-weight:500;opacity:.6}
 #ideas .thumb{flex:none;width:72px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:var(--hand)}
 @media (prefers-reduced-motion:reduce){#stage,#s1 .wrap,#s3 .wrap{animation:none}.screen,.screen.past{scale:1}}
@@ -343,7 +353,8 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
   <div id="mix"></div>
   <h2 style="margin-top:36px">아이디어 — ★ 마음에 드는 걸 골라 그리기로</h2>
   <ul id="ideas"></ul>
-  <div class="foot"><button id="back2">← 더 뽑기</button><button id="copy">글로 복사</button></div>
+  <div class="foot"><button id="copy">글로 복사</button></div>
+  <button id="back2" class="nav back">← 맵</button><button id="draw3" class="nav fwd" hidden>그리기 →</button>
 </div></section>
 <section id="s4i" class="screen" aria-label="그리기로 가는 중"><h2><small></small><span></span></h2></section>
 <script>
@@ -401,7 +412,7 @@ function render(){
   const lp = $('#lenses .pill'); if (lp) glide(lp, $('#lenses [aria-pressed=true]'));
   $('#memo').classList.toggle('on', !!sel);
   if (sel && document.activeElement !== $('#memoIn')) $('#memoIn').value = sel.memo || '';
-  renderDrawer(); renderTray(); save();
+  renderDrawer(); renderTray(); renderIdeaDots(); save();
 }
 
 // ---------- memo: free notes on the selected word ----------
@@ -703,6 +714,29 @@ function iconFor(info, term){
   })().catch(() => null);
 }
 const dotR = n => n.parent ? 3 + Math.min(4, kids(n.id).length) : 7;
+// an idea's two words: by id (new ideas), else by text, preferring gathered words
+const ends = x => { const find = (id, t) => byId(id) || st.nodes.find(n => n.text === t && st.picked.includes(n.id)) || st.nodes.find(n => n.text === t);
+  const A = find(x.aId, x.a), B = find(x.bId, x.b); return A && B && A !== B ? [A, B] : null; };
+// its spot: off to one side of the line between its words; more ideas on the same pair stack outward
+function ideaPos(x, live){
+  const e = ends(x); if (!e) return null; const [a, b] = live ? e.map(n => rt.get(n.id) || n) : e;
+  const k = st.ideas.filter(y => { const f = ends(y); return f && f[0] === e[0] && f[1] === e[1]; }).indexOf(x);
+  const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, off = 70 + k * 46, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  // the side that faces away from the root, where the map is open
+  const R = root(), rr = R && (live ? rt.get(R.id) || R : R), sg = rr && ((-dy) * (mx - rr.x) + dx * (my - rr.y)) < 0 ? -1 : 1;
+  return { x: mx - sg * dy / l * off, y: my + sg * dx / l * off, a, b, ai: e[0].id, bi: e[1].id };
+}
+const ideaEls = new Map();
+function renderIdeaDots(){
+  const w = $('#world'), keep = new Set();
+  for (const x of st.ideas) { if (!x.id || !ends(x)) continue; keep.add(x.id);
+    let el = ideaEls.get(x.id);
+    if (!el) { el = document.createElement('div'); el.className = 'idea'; el.dataset.id = x.id; el.innerHTML = '<div class="lab2"><p></p></div>'; w.append(el); ideaEls.set(x.id, el); }
+    el.querySelector('p').textContent = x.text; el.title = `${x.a} × ${x.b} — 눌러서 그리기`;
+    const th = thumbOf(x), im = el.querySelector('img');
+    if (th && !im) { const i = new Image(); i.alt = '스케치'; i.src = th; el.querySelector('.lab2').append(i); } else if (im && th) im.src = th; else if (im) im.remove(); }
+  for (const [id, el] of ideaEls) if (!keep.has(id)) { el.remove(); ideaEls.delete(id); }
+}
 function ensureRt(n, origin){
   if (rt.has(n.id)) return rt.get(n.id);
   const from = origin || rt.get(n.parent) || { x: n.x || 0, y: n.y || 0 };
@@ -736,6 +770,14 @@ function frame(t){
       .forEach(([j]) => { ctx.moveTo(x, y); ctx.lineTo(pts[j][0], pts[j][1]); })));
     ctx.fillStyle = 'rgba(242,242,238,.55)'; ctx.beginPath(); pts.forEach(([x, y]) => { ctx.moveTo(x + 2, y); ctx.arc(x, y, 2, 0, 7); }); ctx.fill();
   }
+  for (const x of st.ideas) {
+    const p = ideaPos(x, true), el = ideaEls.get(x.id); if (!p) continue;
+    const dim = st.sel && !litPath.has(p.ai) && !litPath.has(p.bi);
+    ctx.setLineDash([3 / cam.z, 4 / cam.z]); line(dim ? .12 : .5, .8, () => { ctx.moveTo(p.x, p.y); ctx.lineTo(p.a.x, p.a.y); ctx.moveTo(p.x, p.y); ctx.lineTo(p.b.x, p.b.y); }); ctx.setLineDash([]);
+    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#0c0c0b'; ctx.strokeStyle = '#f2f2ee'; ctx.lineWidth = 1.5 / cam.z;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
+    if (el) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.classList.toggle('dim', !!dim); }
+  }
   for (const n of st.nodes) {
     const r = rt.get(n.id); if (!r) continue;
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
@@ -764,6 +806,7 @@ $('#in').addEventListener('keydown', e => {
   if (lens) { lens = null; $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); render(); } // a lens tags one branch, not every one after it
 });
 $('#world').addEventListener('click', e => {
+  const idea = e.target.closest('.idea'); if (idea) { e.stopPropagation(); const i = st.ideas.findIndex(y => y.id === idea.dataset.id); if (i >= 0) toSketch(i, idea.querySelector('p')); return; }
   const x = e.target.closest('.x'), el = e.target.closest('.node');
   if (x) { e.stopPropagation(); drop(el.dataset.id); return; }
   if (el && (e.target.closest('.pk') || e.shiftKey)) { e.stopPropagation(); togglePick(el.dataset.id); return; }
@@ -803,7 +846,7 @@ addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fi
 const lift = e => { if (!fingers.delete(e.pointerId)) return; if (pinch && !fingers.size) { pinch = null; justDragged = true; setTimeout(() => justDragged = false, 0); } };   // the lift after a pinch is not a tap
 addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true);
 console.assert((() => { const p = { mx: 100, my: 50, x: 20, y: 10, z: 1 }, z = 2, wx = (p.mx - p.x) / p.z; return p.mx - wx * z === -60; })(), 'pinch self-check');
-stage.addEventListener('pointerdown', e => { if (pinch || e.target.closest('.node,.frag')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
+stage.addEventListener('pointerdown', e => { if (pinch || e.target.closest('.node,.frag,.idea')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
 stage.addEventListener('pointercancel', () => { pan = null; stage.classList.remove('drag'); });
 stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan || e.pointerId !== pan.id) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
 stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
@@ -865,7 +908,8 @@ function flyText(text, from, to, { ms = 850, delay = 0, weight = 800, hide, land
   document.body.append(g); const w = g.offsetWidth, h = g.offsetHeight; g.style.left = to.x - w / 2 + 'px'; g.style.top = to.y - h / 2 + 'px';
   if (hide) hide.style.visibility = 'hidden';
   const a = g.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: from.size / base, ...(color && { color }) }, { translate: '0 0', scale: to.size / base }], { duration: ms, delay, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'both' });
-  a.onfinish = () => { g.remove(); if (hide) hide.style.visibility = ''; land?.(); };
+  let done = false; const end = () => { if (done) return; done = true; g.remove(); if (hide) hide.style.visibility = ''; land?.(); };
+  a.onfinish = end; setTimeout(end, ms + delay + 400);   // never strand the user if the browser stalls the animation
 }
 
 // ---------- flow: 1 topic → 2 pull words → 3 combine → 4 sketch (sketch.html) ----------
@@ -1011,12 +1055,12 @@ function renderS3(){
     go4.onclick = drawNew; inp.addEventListener('input', showGo); showGo();
     inp.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing) return;
       if (!inp.value.trim()) { if (lastNew) drawNew(); return; }
-      lastNew = uid(); st.ideas.unshift({ id: lastNew, a: A.text, b: B.text, text: inp.value.trim(), star: true }); inp.value = ''; save(); renderIdeas(); showGo(); knock($('#s3 .wrap'), 4); pulse($('#ideas li'), 1.05); };
+      lastNew = uid(); st.ideas.unshift({ id: lastNew, aId: A.id, bId: B.id, a: A.text, b: B.text, text: inp.value.trim(), star: true }); inp.value = ''; save(); renderIdeas(); showGo(); knock($('#s3 .wrap'), 4); pulse($('#ideas li'), 1.05); };
   }
   renderIdeas();
 }
 function renderIdeas(){
-  const ul = $('#ideas'); ul.innerHTML = '';
+  const ul = $('#ideas'); ul.innerHTML = ''; $('#draw3').hidden = !st.ideas.length;
   if (!st.ideas.length) { ul.innerHTML = '<li class="empty" style="border:0">합친 아이디어가 여기 쌓여요.</li>'; return; }
   st.ideas.forEach((x, i) => { const li = document.createElement('li'); li.className = x.star ? 'on' : '';
     li.innerHTML = '<button class="star" aria-label="별표"></button><p><small></small><span></span></p><button class="draw">그리기 →</button>';
@@ -1028,13 +1072,15 @@ function renderIdeas(){
     ul.append(li); });
 }
 $('#back2').onclick = () => go(2);
-function toSketch(i){
-  const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2'), sp = h2.querySelector('span'), line = $('#ideas').children[i]?.querySelector('p span');
+$('#draw3').onclick = () => { const i = Math.max(0, st.ideas.findIndex(x => x.star)); if (st.ideas[i]) toSketch(i); };
+function toSketch(i, fromEl){
+  const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2'), sp = h2.querySelector('span'), line = fromEl || $('#ideas').children[i]?.querySelector('p span');
   const url = 'sketch.html?id=' + encodeURIComponent(x?.id || '') + '&i=' + i;
   if (still || !x || !line) { location.href = url; return; }
   const from = spot(line);
   h2.querySelector('small').textContent = `${x.a} × ${x.b}`; sp.textContent = x.text;
   $('#s3').classList.add('past'); $('#s3').classList.remove('on'); s.classList.add('on');
+  $('#go3').style.display = $('#out').style.display = 'none'; $('#hint').textContent = '';
   flyText(x.text, from, spot(sp), { ms: 700, hide: sp, land: () => location.href = url });
 }
 addEventListener('pageshow', e => { if (e.persisted) { $('#s4i').classList.remove('on'); go(3); } });
@@ -1072,7 +1118,7 @@ function go(s){
   $('#hint').textContent = HINTS[s];
   if (s === 1) { renderBoards(); askIn('오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); orb.start(); }
   else setTimeout(() => step !== 1 && orb.stop(), 1100);   // let it fade out with the screen
-  if (s === 2) $('#in').focus();
+  if (s === 2) { renderIdeaDots(); $('#in').focus(); }
   if (s === 3) { deselect(); renderS3(); }
   const words = st.picked.map(byId).filter(Boolean).map(n => n.text);
   if (flyOut) cardEls().forEach((el, i) => flyOut[i] && flyText(words[i], { ...flyOut[i], size: 13 }, spot(el), { delay: i * 55, hide: el, land: i === words.length - 1 ? () => knock($('#s3 .wrap'), 3) : null }));
@@ -1080,6 +1126,7 @@ function go(s){
 }
 $('#out').onclick = () => go(1);
 
+st.ideas.forEach(x => x.id ||= uid());
 render();
 if (byId(st.sel)) select(st.sel); else if (root()) centerOn(root()); else { cam.x = innerWidth * .38; cam.y = innerHeight * .45; applyCam(); }
 Object.assign(cam, tcam); requestAnimationFrame(frame);
@@ -1092,10 +1139,12 @@ document.documentElement.classList.add('boot'); requestAnimationFrame(() => requ
 go(+location.hash.slice(1) || (st.nodes.length ? 2 : 1));
 // back from drawing: the sketch comes home as a thumbnail on its idea
 { const id = sessionStorage.getItem('deepfield.drawn'); sessionStorage.removeItem('deepfield.drawn');
-  const img = id && step === 3 && $('#ideas').querySelector(`img[data-id="${id}"]`);
-  if (img && !still) setTimeout(() => { const r = img.getBoundingClientRect();
-    img.animate([{ translate: `${innerWidth / 2 - r.left - r.width / 2}px ${innerHeight / 2 - r.top - r.height / 2}px`, scale: 6, opacity: .2 }, { translate: '0 0', scale: 1, opacity: 1 }],
-      { duration: 800, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }).onfinish = () => pulse(img.closest('li'), 1.03); }, 250); }
+  const x = id && st.ideas.find(y => y.id === id), p = x && step === 2 && ideaPos(x, false);
+  if (p) { deselect(); centerOn(p, 1); Object.assign(cam, tcam); zoomStage(1.35, 1, 8, 0, 1000);
+    const img = ideaEls.get(id)?.querySelector('img');
+    if (img && !still) setTimeout(() => { const r = img.getBoundingClientRect();
+      img.animate([{ translate: `${innerWidth / 2 - r.left - r.width / 2}px ${innerHeight / 2 - r.top - r.height / 2}px`, scale: 6, opacity: .2 }, { translate: '0 0', scale: 1, opacity: 1 }],
+        { duration: 900, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }).onfinish = () => { pulse(ideaEls.get(id), 1.08); knock($('#stage'), 3); }; }, 350); } }
 }
 </script>
 </body>

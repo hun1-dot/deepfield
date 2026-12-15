@@ -36,6 +36,8 @@ button{transition:background .15s,border-color .15s,color .25s,scale .15s var(--
 @keyframes camin{from{scale:1.25;opacity:0;filter:blur(10px)}}
 #board{animation:camin 1s cubic-bezier(.22,1,.36,1)}#idea small{animation:fadein .5s .2s ease backwards}@keyframes fadein{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#board,#idea small{animation:none}}
+#toCards{position:fixed;left:24px;top:14px;z-index:6;padding:8px 14px}
+@media (max-width:600px){#toCards{left:12px;top:10px}}
 #done{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
 @media (max-width:1000px){body #acts{top:auto;bottom:72px}}
 @media (max-width:600px){#idea{top:74px;font-size:16px}body #acts{bottom:64px;top:auto}}
@@ -61,7 +63,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #icons .grid img{width:32px;height:32px;display:block;margin:auto;pointer-events:none}
 #board.place .tag{pointer-events:none}
 #sel.bare i{display:none}
-#side{position:fixed;left:28px;top:70px;bottom:24px;width:230px;overflow:auto;z-index:3}
+#side{position:fixed;left:28px;top:66px;bottom:24px;width:230px;overflow:auto;z-index:3}
 #side h4{font-size:15px;font-weight:800;margin-top:12px}
 #side .trail{font-size:11.5px;color:var(--dim)}
 #side .note{font-size:12.5px;color:#3a3a38;white-space:pre-wrap;margin-top:2px}
@@ -152,6 +154,7 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
   <span class="gap"></span>
   <button data-t="erase" aria-pressed="false">지우개<kbd>E</kbd></button>
 </div>
+<button id="toCards">← 카드</button>
 <div id="acts">
   <button id="lock" aria-pressed="false" title="네모·원·크기 조절을 정비율로 (키보드의 Shift 대신)">비율 고정</button>
   <button id="fix" aria-pressed="true">보정 · 낙서</button>
@@ -194,7 +197,8 @@ for (const n of picked) {
 $('#hint').textContent = '간단하게 — 네모·원·펜으로 모양, 글로 이름표';
 // done: keep a small picture of the sketch for its idea row, then go home
 $('#done').onclick = () => { try { sk.thumb = compose(240).toDataURL('image/jpeg', .75); } catch (e) {} save();
-  if (idea?.id) sessionStorage.setItem('deepfield.drawn', idea.id); location.href = 'index.html#3'; };
+  if (idea?.id) sessionStorage.setItem('deepfield.drawn', idea.id); location.href = 'index.html#2'; };   // home is the map
+$('#toCards').onclick = () => { save(); location.href = 'index.html#3'; };
 
 if (ideas.length) { const c = document.createElement('p'); c.className = 'cap'; c.style.marginTop = '18px'; c.textContent = '합친 아이디어'; side.append(c);
   for (const x of ideas) { const p = document.createElement('p'); p.className = 'idea'; p.textContent = `${x.a} × ${x.b} — ${x.text}`; side.append(p); } }
