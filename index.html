@@ -84,9 +84,17 @@ a.out{color:var(--dim);font-size:12.5px}
   #controls button{padding:5px 10px;font-size:11px;background:#efefeee6}
   #credit{top:auto;bottom:8px;left:16px;right:16px;max-width:none;font-size:10px;line-height:1.35}
   #bar,body.open #bar{left:50%;width:calc(100vw - 32px);bottom:52px}#bar small{display:none}
-  #panel{width:100%;padding:20px 18px 60px}
+  #panel{top:auto;height:52%;width:100%;padding:18px 18px 40px;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;transform:translateY(100%)}   /* bottom sheet: the fragments stay visible above it */
   #trash{bottom:130px}
   #toast{top:auto;bottom:130px;white-space:nowrap}
+}
+@media (max-height:500px) and (min-width:601px){   /* phone on its side */
+  #brand{top:12px}#brand p{display:none}
+  #credit{top:auto;bottom:4px;max-width:calc(50vw - 40px);font-size:10px;line-height:1.3}
+  #bar{bottom:44px}#bar small{display:none}
+  #panel{width:50%;padding:18px 20px 40px}
+  body.open #bar{left:25%;width:calc(50vw - 40px)}
+  body.open #brand,body.open #credit,body.open #bar{opacity:0;pointer-events:none;transition:opacity .3s}
 }
 .touch #close{font-size:0}.touch #close::after{content:"닫기";font-size:12px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -486,9 +494,17 @@ function layoutKeywords(){
     F._p[(i * 37) % F._p.length].kw = kw;
   });
 }
+// put (x, y) in the middle of whatever the open panel leaves visible: a bottom sheet on a phone held upright, a side panel otherwise
+const sheet = () => innerWidth < 600, sidePanel = () => innerHeight < 500 ? innerWidth / 2 : 420;
+function aim(x, y, z){
+  const free = sheet() ? innerWidth : innerWidth - sidePanel();
+  if (z === undefined) z = Math.min(2.2, Math.max(1, (free - 120) / 260));   // the keyword ring and its labels need ~260px per unit of zoom
+  tcam.z = z; tcam.x = sheet() ? x : x + sidePanel() / 2 / z; tcam.y = sheet() ? y + innerHeight / 4 / z : y;
+}
+console.assert((() => { const t = { ...tcam }; aim(0, 0, 2); const ok = tcam.z === 2; Object.assign(tcam, t); return ok; })(), 'aim self-check');
 function focusIdea(m){
   focusId = openId = m.id; layoutKeywords();
-  const [ax, ay] = anchor(m._c, m); tcam.z = 2.2; tcam.x = ax + 210 / 2.2; tcam.y = ay; renderPanel();
+  const [ax, ay] = anchor(m._c, m); aim(ax, ay); renderPanel();
 }
 function unfocus(){ if (focusId) { focusId = null; layoutKeywords(); tcam.z = HOME_Z; } closePanel(); }
 const anchor = (c, m) => { const k = c.members.length, i = c.members.indexOf(m), a = i / k * 6.283 - 1.571, r = k === 1 ? 0 : c.R * .55;
@@ -695,7 +711,7 @@ function up(){
     const F = ideas.find(i => i.id === focusId);
     if (hoverK) hoverK.kind === 'tension' ? showTension(F, hoverK.i) : hoverK.kind === 'plus' || hoverK.kind === 'user' ? openKwInput(F, hoverK) : addIdea(kr(hoverK.t));
     else if (hoverI) focusIdea(hoverI);
-    else if (hoverC) { if (focusId && hoverC !== F?._c) unfocus(); openId = hoverC.members[0].id; tcam.x = hoverC.x + 210 / tcam.z; tcam.y = hoverC.y; renderPanel(); }
+    else if (hoverC) { if (focusId && hoverC !== F?._c) unfocus(); openId = hoverC.members[0].id; aim(hoverC.x, hoverC.y, tcam.z); renderPanel(); }
     else unfocus();
   }
   if (grab && overTrash()) grab.kw ? removeNote(grab.idea, grab.kw.i) : removeIdea(grab.idea.id);
