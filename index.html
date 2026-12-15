@@ -271,6 +271,17 @@ input{caret-color:var(--fg)}
 .drawnow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:13px 16px;border-radius:12px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;font-size:15px;animation:rise .35s var(--ease)}
 .drawnow:hover{background:#d8d8d3}.drawnow[hidden]{display:none}
 .boot .screen{transition:none!important}
+.node span{font-size:var(--fs,15px)}.node.root span{font-size:var(--fs,24px)}
+#world,#path,#tray,#in,#lenses,#out,#hint{transition:opacity .5s}
+body.ov #world,body.ov #path,body.ov #tray,body.ov #in,body.ov #lenses,body.ov #hint{opacity:0;pointer-events:none}
+body.ov #stage{cursor:var(--hand)}
+#ovstats{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:6;text-align:center;opacity:0;pointer-events:none;transition:opacity .6s .3s,translate .6s .3s;translate:0 12px}
+body.ov #ovstats{opacity:1;pointer-events:auto;translate:0 0}
+#ovstats b{display:block;font-size:34px;font-weight:800;letter-spacing:-.02em}
+#ovstats span{display:block;margin-top:6px;font-size:15px;color:#c8c8c2;letter-spacing:.02em}
+#ovstats small{display:block;margin-top:14px;font-size:11.5px;color:var(--dim)}
+body.ov #ovbtn{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+@media (max-width:600px){#ovstats b{font-size:24px}#ovstats{bottom:150px}}
 .frag.ask{border:1px dashed #ffffff40;border-radius:999px;padding:4px 12px}
 .frag.ask span::after{content:" ＋";color:var(--dim);font-weight:400}
 .frag.ask.open{border-style:solid;border-color:#ffffff70}.frag.ask.open span::after{content:""}
@@ -349,7 +360,7 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
 <div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
 <button id="out">← 새 주제</button><p id="hint"></p>
 <div id="path"><div id="trail" aria-live="polite"></div><div id="wiki"></div></div>
-<div id="go3"><button id="timer" aria-pressed="false" title="10분 동안 뽑기에만 집중">10분</button><button id="next">다 뽑았어요 →</button></div>
+<div id="go3"><button id="ovbtn" title="지금까지 만든 걸 한눈에">✦ 한눈에</button><button id="timer" aria-pressed="false" title="10분 동안 뽑기에만 집중">10분</button><button id="next">다 뽑았어요 →</button></div>
 <aside id="card" aria-live="polite"></aside>
 <div id="drawer"></div>
 <div id="bar">
@@ -358,6 +369,7 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
 </div>
 <div id="memo"><textarea id="memoIn" aria-label="메모" placeholder="이 단어 메모 — 떠오른 생각을 그냥 적어두세요"></textarea></div>
 <div id="tray" aria-live="polite"></div>
+<div id="ovstats" aria-live="polite"><b></b><span></span><small>아무 곳이나 누르면 돌아가요</small></div>
 <div id="weave" role="dialog" aria-label="두 단어 엮기"><small></small><p class="q"></p><input aria-label="한 줄 아이디어" autocomplete="off"></div>
 <div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
 <div id="toast" role="status"></div>
@@ -414,7 +426,7 @@ function render(){
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
       el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button><button class="wv" title="다른 단어와 엮기" aria-label="엮기">⤳</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
-    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', dotR(n) + 'px'); r.el = el;
+    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', dotR(n) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px'); r.el = el;
     const sp = el.querySelector('span'); if (sp) sp.textContent = n.text;   // no span while its name is being edited
     el.querySelector('small').textContent = n.lens || '';
     el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
@@ -710,6 +722,13 @@ async function showCard(n){
 
 // ---------- particle clouds: each word is a cloud shaped by its Wikipedia image, or by the word itself ----------
 const cv = $('#cv'), ctx = cv.getContext('2d'); let W, H, DPR;
+const TILE = 1400, DUST = [.12, .3, .55].map((f, l) => ({ f, pts: Array.from({ length: 90 - l * 20 }, () => [Math.random() * TILE, Math.random() * TILE, .5 + Math.random() * (.5 + l * .5), Math.random() * 7]) }));
+function drawDust(ox, oy){   // screen space; ox/oy shift each layer by its own depth
+  for (const { f, pts } of DUST) { for (const [x, y, r, ph] of pts) {
+    const sx = (((x + ox * f) % TILE) + TILE) % TILE, sy = (((y + oy * f) % TILE) + TILE) % TILE;
+    ctx.globalAlpha = (.12 + f * .45) * (.75 + .25 * Math.sin(time * .8 + ph));
+    for (let tx = sx - TILE; tx < W; tx += TILE) for (let ty = sy - TILE; ty < H; ty += TILE) if (tx > -4 && ty > -4) { ctx.fillStyle = '#f2f2ee'; ctx.fillRect(tx, ty, r, r); } } }
+  ctx.globalAlpha = 1; }
 function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener('resize', resize); resize();
 const PER = 240, rt = new Map();
@@ -768,7 +787,11 @@ function iconFor(info, term){
     return pick ? 'https://api.iconify.design/' + pick.replace(':', '/') + '.svg?height=96' : null;
   })().catch(() => null);
 }
-const dotR = n => n.parent ? 3 + Math.min(4, kids(n.id).length) : 7;
+// weight = words grown under it + ideas it is part of (counted twice: an idea is the point of all this)
+const weight = n => { let w = 0; const walk = id => kids(id).forEach(k => { w++; walk(k.id); }); walk(n.id);
+  return w + 2 * st.ideas.filter(x => x.aId === n.id || x.bId === n.id || (!x.aId && (x.a === n.text || x.b === n.text))).length; };
+const dotR = n => { const w = weight(n); return n.parent ? 3 + Math.min(9, w * 1.3) : 9 + Math.min(9, w * .5); };
+const fontPx = n => { const w = weight(n); return n.parent ? 13 + Math.min(9, w * 1.6) : 24 + Math.min(16, w * 1.1); };
 // an idea's two words: by id (new ideas), else by text, preferring gathered words
 const ends = x => { const find = (id, t) => byId(id) || st.nodes.find(n => n.text === t && st.picked.includes(n.id)) || st.nodes.find(n => n.text === t);
   const A = find(x.aId, x.a), B = find(x.bId, x.b); return A && B && A !== B ? [A, B] : null; };
@@ -811,12 +834,55 @@ function ensureRt(n, origin){
 }
 
 let time = 0;
+const ov = { on: false, k: 0, a: 0 };
+function ovOpen(){ if (!st.nodes.length) return; if (weave.from) weaveEnd(); deselect(); ov.on = true; document.body.classList.add('ov');
+  const roots = st.nodes.filter(n => !n.parent);
+  $('#ovstats b').textContent = roots.map(n => n.text).join(' · ');
+  $('#ovstats span').textContent = `단어 ${st.nodes.length} · 줄기 ${roots.length} · 아이디어 ${st.ideas.length}`; }
+function ovClose(){ ov.on = false; document.body.classList.remove('ov'); }
+function drawOverview(){
+  ov.k += ((ov.on ? 1 : 0) - ov.k) * .06; if (!still) ov.a += .0035; const k = ov.k, e = k * k * (3 - 2 * k);
+  drawDust(cam.x + ov.a * 900, cam.y);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const pts = new Map(), depth = n => pathOf(n).length - 1, maxD = Math.max(1, ...st.nodes.map(depth));
+  const xs = st.nodes.map(n => n.x || 0), ys = st.nodes.map(n => n.y || 0), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const R = Math.max(160, ...st.nodes.map(n => Math.hypot((n.x || 0) - cx, (n.y || 0) - cy))), S = Math.min(W, H * .8) * .5 / R;
+  const hash = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return ((h >>> 0) % 1000) / 1000; };
+  const ang = ov.a * e, tilt = .38 * e, ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(tilt), stt = Math.sin(tilt);
+  const proj = (x, y, z) => { const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y1 = y * ct - z1 * stt, z2 = y * stt + z1 * ct, p = 900 / (900 + z2 * S);
+    // k blends from the flat map on screen to the turning cloud
+    return { x: W / 2 + x1 * S * p, y: H * .4 + y1 * S * p, p }; };
+  const flat = (x, y) => ({ x: x * cam.z + cam.x, y: y * cam.z + cam.y });
+  const at = (x, y, z) => { const a = flat(x, y), b = proj(x - cx, y - cy, z * e); return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, p: 1 + (b.p - 1) * e }; };
+  for (const n of st.nodes) pts.set(n.id, at(n.x || 0, n.y || 0, (depth(n) - maxD / 2) * 90 + (hash(n.id) - .5) * 160));
+  const ln = (al, w) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.lineWidth = w; };
+  ln(.05, .5); ctx.beginPath(); const L = [...pts.values()]; L.forEach((a, i) => L.forEach((b, j) => { if (j > i) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } })); ctx.stroke();
+  ln(.45, 1); ctx.beginPath(); for (const n of st.nodes) { const a = n.parent && pts.get(n.parent), b = pts.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } ctx.stroke();
+  const ip = [];
+  for (const x of st.ideas) { const p = ideaPos(x, false); if (!p) continue; const A = pts.get(p.ai), B = pts.get(p.bi); if (!A || !B) continue;
+    const q = at(p.x, p.y, (hash(x.id) - .5) * 200 + 60); ip.push([q, x]);
+    ctx.setLineDash([3, 4]); ln(.6, 1); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(A.x, A.y); ctx.moveTo(q.x, q.y); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.setLineDash([]); }
+  const order = st.nodes.map(n => [n, pts.get(n.id)]).sort((a, b) => a[1].p - b[1].p);   // far first
+  ctx.textBaseline = 'middle';
+  for (const [n, q] of order) { const d = Math.max(1.2, dotR(n) * q.p * (1 + e * .3)), fog = Math.min(1, .35 + .65 * q.p * q.p);
+    const g = ctx.createRadialGradient(q.x, q.y, d, q.x, q.y, d * 5); g.addColorStop(0, `rgba(242,242,238,${.18 * fog})`); g.addColorStop(1, 'rgba(242,242,238,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, d * 5, 0, 7); ctx.fill();
+    ctx.globalAlpha = fog; ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.arc(q.x, q.y, d, 0, 7); ctx.fill();
+    if (e > .2 && (!n.parent || weight(n) > 0)) { ctx.globalAlpha = fog * e; ctx.font = `${n.parent ? 600 : 800} ${Math.max(10, fontPx(n) * q.p * .8)}px Pretendard, system-ui, sans-serif`; ctx.fillText(n.text, q.x + d + 8, q.y); }
+    ctx.globalAlpha = 1; }
+  for (const [q, x] of ip) { ctx.globalAlpha = Math.min(1, .5 + .5 * q.p); ctx.fillStyle = '#0c0c0b'; ctx.strokeStyle = '#f2f2ee'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(q.x, q.y, 6 * q.p, 0, 7); ctx.fill(); ctx.stroke();
+    if (e > .2) { ctx.globalAlpha *= e; ctx.fillStyle = '#f2f2ee'; ctx.font = `700 ${Math.max(10, 13 * q.p)}px Pretendard, system-ui, sans-serif`; ctx.fillText(x.text, q.x + 12, q.y); } }
+  ctx.globalAlpha = 1;
+}
 function frame(t){
   time = t / 1000;
   for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
   $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = 'rgba(12,12,11,.7)'; ctx.fillRect(0, 0, W, H);   // motion trails
+  if (ov.on || ov.k > .01) { drawOverview(); requestAnimationFrame(frame); return; }
+  drawDust(cam.x, cam.y);
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
   for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
@@ -824,8 +890,8 @@ function frame(t){
   const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
   line(st.sel ? .03 : .07, .5, () => live.forEach((a, i) => live.forEach((b, j) => { if (j > i) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } })));
-  for (const lit of [false, true]) line(lit ? .8 : st.sel ? .14 : .35, lit ? 1.3 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
-    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } });
+  for (const lit of [false, true]) { if (lit) { ctx.shadowColor = 'rgba(242,242,238,.8)'; ctx.shadowBlur = 8; } line(lit ? .85 : st.sel ? .14 : .35, lit ? 2 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } }); ctx.shadowBlur = 0; }
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
@@ -857,6 +923,8 @@ function frame(t){
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
     const d = dotR(n) * (1 + .35 * r.h);
+    if (d > 6 && !dim) { const g = ctx.createRadialGradient(r.x, r.y, d, r.x, r.y, d * 4); g.addColorStop(0, 'rgba(242,242,238,.16)'); g.addColorStop(1, 'rgba(242,242,238,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y, d * 4, 0, 7); ctx.fill(); }
     ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.arc(r.x, r.y, d, 0, 7); ctx.fill();
     if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
       ctx.strokeStyle = 'rgba(242,242,238,.6)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
@@ -900,7 +968,7 @@ $('#world').addEventListener('dblclick', e => {
 $('#world').addEventListener('keydown', e => { const el = e.target.closest('.node'); if (!el || e.target.tagName === 'INPUT') return;
   if (e.key === 'Enter') select(el.dataset.id); if (e.key === 'Delete') drop(el.dataset.id); });
 $('#drawer').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) restore(+b.dataset.i); };
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (weave.from) { weaveEnd(); return; } if ($('#duo').classList.contains('on')) { $('#duo').classList.remove('on'); return; } if (!/INPUT|TEXTAREA/.test(e.target.tagName)) deselect(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (ov.on) { ovClose(); return; } if (weave.from) { weaveEnd(); return; } if ($('#duo').classList.contains('on')) { $('#duo').classList.remove('on'); return; } if (!/INPUT|TEXTAREA/.test(e.target.tagName)) deselect(); });
 $('#copy').onclick = async () => {
   if (!st.nodes.length) return;
   const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + (n.lens ? `[${n.lens}] ` : '') + n.text + (n.memo ? ' — ' + n.memo.replace(/\s+/g, ' ') : '')); kids(n.id).forEach(k => walk(k, d + 1)); };
@@ -922,7 +990,7 @@ addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fi
 const lift = e => { if (!fingers.delete(e.pointerId)) return; if (pinch && !fingers.size) { pinch = null; justDragged = true; setTimeout(() => justDragged = false, 0); } };   // the lift after a pinch is not a tap
 addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true);
 console.assert((() => { const p = { mx: 100, my: 50, x: 20, y: 10, z: 1 }, z = 2, wx = (p.mx - p.x) / p.z; return p.mx - wx * z === -60; })(), 'pinch self-check');
-stage.addEventListener('pointerdown', e => { if (pinch || e.target.closest('.node,.frag,.idea,#weave')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
+stage.addEventListener('pointerdown', e => { if (ov.on) { ovClose(); return; } if (pinch || e.target.closest('.node,.frag,.idea,#weave')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
 stage.addEventListener('pointercancel', () => { pan = null; stage.classList.remove('drag'); });
 stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan || e.pointerId !== pan.id) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
 stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && weave.from) weaveEnd(); else if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
@@ -1191,13 +1259,15 @@ function go(s){
   $('#hint').textContent = HINTS[s];
   if (s === 1) { renderBoards(); askIn('오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); orb.start(); }
   else setTimeout(() => step !== 1 && orb.stop(), 1100);   // let it fade out with the screen
-  if (s === 2) { renderIdeaDots(); $('#in').focus(); } else if (weave.from) weaveEnd();
+  if (s === 2) { renderIdeaDots(); $('#in').focus(); } else { if (weave.from) weaveEnd(); if (ov.on) ovClose(); }
   if (s === 3) { deselect(); renderS3(); }
   const words = st.picked.map(byId).filter(Boolean).map(n => n.text);
   if (flyOut) cardEls().forEach((el, i) => flyOut[i] && flyText(words[i], { ...flyOut[i], size: 13 }, spot(el), { delay: i * 55, hide: el, land: i === words.length - 1 ? () => knock($('#s3 .wrap'), 3) : null }));
   if (flyBack) chips().forEach((el, i) => flyBack[i] && flyText(words[i], flyBack[i], spot(el), { delay: i * 45, weight: 500, hide: el }));
 }
 $('#out').onclick = () => go(1);
+$('#ovbtn').onclick = e => { e.stopPropagation(); ov.on ? ovClose() : ovOpen(); };
+$('#ovstats').onclick = ovClose;
 const aiLabel = () => $('#aikey').textContent = localStorage.getItem(AIKEY) ? 'AI · Claude Haiku 연결됨' : 'AI 연결하면 더 빨라요';
 aiLabel(); $('#aikey').onclick = () => { const k = prompt('Anthropic API 키를 넣어 주세요. 이 브라우저에만 저장돼요. 비우고 확인하면 연결을 끊어요.', ''); if (k === null) return;
   k.trim() ? localStorage.setItem(AIKEY, k.trim()) : localStorage.removeItem(AIKEY); for (const k2 in genCache) delete genCache[k2]; aiLabel(); };
