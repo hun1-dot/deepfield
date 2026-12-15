@@ -21,6 +21,11 @@ main{max-width:760px;margin:auto;padding:40px 28px 80px}
 h1{font-size:34px;font-weight:800;letter-spacing:-.02em;animation:reveal .6s var(--ease) backwards}
 .lead{color:#55554f;margin:10px 0 8px;animation:reveal .6s .08s var(--ease) backwards}
 section{margin-top:52px;scroll-margin-top:70px}
+/* rows rise in as they scroll into view */
+.js dt,.js dd{opacity:0;translate:0 18px;filter:blur(3px);transition:opacity .6s var(--ease),translate .7s var(--ease),filter .6s}
+.js .in{opacity:1;translate:0 0;filter:none}
+h2{position:relative;border-bottom:0!important}h2::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--fg);transform-origin:left;transition:scale 1s var(--ease)}
+.js h2{opacity:0;translate:0 18px;transition:opacity .6s var(--ease),translate .7s var(--ease)}.js h2::after{scale:0 1}.js h2.in{opacity:1;translate:0 0}.js h2.in::after{scale:1 1}
 h2{font-size:20px;font-weight:800;padding-bottom:8px;border-bottom:1px solid var(--fg);margin-bottom:6px}
 dl{display:grid;grid-template-columns:150px 1fr;gap:0 18px}
 dt,dd{padding:11px 0;border-bottom:1px solid #0000000f}
@@ -86,5 +91,12 @@ kbd{font:12px Pretendard,sans-serif;border:1px solid var(--line);border-bottom-w
 
   <div class="end"><a class="btn main" href="map.html">맵에서 시작하기</a><a class="btn" href="index.html">처음으로</a></div>
 </main>
+<script>
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches && 'IntersectionObserver' in window) {
+  document.documentElement.classList.add('js');
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+  document.querySelectorAll('h2,dt,dd').forEach((x, i) => { if (x.tagName === 'DD') x.style.transitionDelay = '.06s'; io.observe(x); });
+}
+</script>
 </body>
 </html>
