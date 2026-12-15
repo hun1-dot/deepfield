@@ -234,14 +234,19 @@ input{caret-color:var(--fg)}
 @media (max-width:600px){#s1 .wrap{padding-top:max(16vh,220px)}}
 /* the walked path as a card, top left */
 #path{left:24px;top:64px;transform:none;max-width:240px;display:block;white-space:normal;overflow:visible;background:#fffffff2;border:1px solid var(--line);border-radius:14px;padding:6px 14px;z-index:4}
-#path:empty{display:none}
-#path p{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid #0000000d}
-#path p:first-child{border:0}
-#path small{flex:none;width:24px;font-size:10.5px;color:var(--dim);letter-spacing:.02em}
-#path span{font-size:14px;font-weight:500;color:#55554f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#path p:last-child span{font-weight:800;color:var(--fg)}
-#path p.new{animation:reveal .4s var(--ease)}
-@media (max-width:900px){#path{display:block;left:12px;top:92px;max-width:180px;padding:4px 10px}#path span{font-size:13px}}
+#path:has(#trail:empty){display:none}
+#trail p{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid #0000000d}
+#trail p:first-child{border:0}
+#trail small{flex:none;width:24px;font-size:10.5px;color:var(--dim);letter-spacing:.02em}
+#trail span{font-size:14px;font-weight:500;color:#55554f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trail p:last-child span{font-weight:800;color:var(--fg)}
+#trail p.new{animation:reveal .4s var(--ease)}
+/* what the current word is, from Wikipedia, under the trail */
+#wiki:not(:empty){border-top:1px solid #0000000d;padding:8px 0 6px;animation:reveal .4s var(--ease)}
+#wiki p{font-size:12px;line-height:1.5;color:#55554f;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#wiki a{display:inline-block;margin-top:4px;font-size:11px;color:var(--dim);text-decoration:none}#wiki a:hover{color:var(--fg)}
+@media (max-width:600px){#wiki p{-webkit-line-clamp:2}}
+@media (max-width:900px){#path{display:block;left:12px;top:92px;max-width:180px;padding:4px 10px}#trail span{font-size:13px}}
 /* gathered words sit at the bottom, above the input, on their way to becoming cards */
 #tray{left:50%;top:auto;bottom:88px;transform:translateX(-50%);max-width:min(600px,calc(100vw - 40px));width:max-content;text-align:center}
 #tray .chips{justify-content:center;margin:4px 0 0}
@@ -261,7 +266,7 @@ button,a,.node,.frag,#cards button,#ideas button{cursor:var(--hand)}
 <body>
 <div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
 <button id="out">← 새 주제</button><p id="hint"></p>
-<div id="path" aria-live="polite"></div>
+<div id="path"><div id="trail" aria-live="polite"></div><div id="wiki"></div></div>
 <div id="go3"><button id="timer" aria-pressed="false" title="10분 동안 뽑기에만 집중">10분</button><button id="next">다 뽑았어요 →</button></div>
 <aside id="card" aria-live="polite"></aside>
 <div id="drawer"></div>
@@ -336,7 +341,7 @@ function render(){
   }
   for (const id of rt.keys()) if (!byId(id)) rt.delete(id);
   litPath = onPath;
-  const pe = $('#path'), walk = sel ? pathOf(sel) : [], grew = walk.length > (pe._n || 0); pe._n = walk.length;
+  const pe = $('#trail'), walk = sel ? pathOf(sel) : [], grew = walk.length > (pe._n || 0); pe._n = walk.length;
   pe.innerHTML = walk.map((n, i) => `<p${grew && i === walk.length - 1 ? ' class="new"' : ''}><small>${i ? '가지' : '주제'}</small><span></span></p>`).join('');
   [...pe.querySelectorAll('span')].forEach((s, i) => s.textContent = walk[i].text);
   $('#in').placeholder = !st.nodes.length ? '가운데 단어' : sel ? `'${sel.text}'에 붙일 가지${lens ? ' · ' + lens : ''}` : '새 줄기 시작 — 다른 단어를 써보세요 (단어를 누르면 그 아래에 가지)';
@@ -557,7 +562,7 @@ function spreadFrags(n){
   const lo = toW(16, 60), hi = toW(innerWidth - 16, innerHeight - 175), R = n.parent ? 46 : 66;
   const c = $('#card').classList.contains('on') && $('#card').getBoundingClientRect();
   const obs = st.nodes.map(m => m.id === n.id ? { x: 0, y: 14, w: R + 30, h: R + 34 } : { x: m.x - n.x, y: m.y - n.y + 12, w: 62, h: 66 });
-  const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect(), $('#path').childElementCount && $('#path').getBoundingClientRect()];
+  const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect(), $('#trail').childElementCount && $('#path').getBoundingClientRect()];
   for (const q of boxes) if (q) { const a = toW(q.left - 12, q.top - 12), b = toW(q.right + 12, q.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
   frags.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
     if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
@@ -575,14 +580,13 @@ function updateFrags(){ const n = byId(fragFor), full = n && kids(n.id).length >
   frags.forEach(f => { if (n) { f.style.left = (n.x + f._dx) + 'px'; f.style.top = (n.y + f._dy) + 'px'; } f.classList.toggle('on', !full); f.disabled = full; }); }
 function clearFrags(){ fragTok++; frags.forEach(f => { f.classList.remove('on'); setTimeout(() => f.remove(), 400); }); frags = []; fragFor = null; }
 
+// the current word's Wikipedia summary, as the last part of the path card
 async function showCard(n){
-  const c = $('#card'); if (!n) { c.classList.remove('on'); return; }
-  const info = await lookup(n.text); if (st.sel !== n.id) return;
-  if (!info.title) { c.classList.remove('on'); return; }
-  c.innerHTML = '<h3></h3><p></p><a target="_blank" rel="noopener">위키백과에서 보기 ↗</a>';
-  c.querySelector('h3').textContent = info.title; c.querySelector('p').textContent = info.extract || '요약이 없어요.';
+  const c = $('#wiki'); c.innerHTML = ''; if (!n) return;
+  const info = await lookup(n.text); if (st.sel !== n.id || !info.title || !info.extract) return;
+  c.innerHTML = '<p></p><a target="_blank" rel="noopener">위키백과 ↗</a>';
+  c.querySelector('p').textContent = info.extract;
   c.querySelector('a').href = `https://${info.lang}.wikipedia.org/wiki/${encodeURIComponent(info.title)}`;
-  c.classList.add('on');
 }
 
 // ---------- particle clouds: each word is a cloud shaped by its Wikipedia image, or by the word itself ----------
