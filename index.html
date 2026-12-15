@@ -272,6 +272,43 @@ input{caret-color:var(--fg)}
 html,#stage,#stage.drag,#board.select #cv,#icons .grid button{cursor:var(--cur)}
 button,a,.node,.frag,#cards button,#ideas button{cursor:var(--hand)}
 #next:disabled{cursor:var(--cur)}
+
+/* ---------- dark everywhere: white dots and words on near-black ---------- */
+:root{--bg:#0c0c0b;--fg:#f2f2ee;--dim:#8d8d87;--line:#ffffff24;--panel:#171715f0;color-scheme:dark}
+input,textarea{color:var(--fg)}
+button:hover{background:#ffffff10;border-color:#ffffff55}
+.pill{background:#2e2e2b;box-shadow:0 1px 2px #0000004d}
+.screen,#s4i{background:var(--bg)}
+/* map */
+.node span{text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
+.node span::before{background:radial-gradient(closest-side,rgba(12,12,11,.8) 35%,rgba(12,12,11,0))}
+.node input{background:var(--bg)}
+.frag:hover{background:#ffffff10}
+.frag span{text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg);color:#a9a9a3}
+.frag.gen span{color:var(--fg)}
+.frag.wait::after{border-color:#6c6c66}
+#in{background:#161614d8}#in:focus{border-color:#ffffff66}
+#tray .chips button{background:#1b1b19}
+#next:hover{background:#d8d8d3}
+#next:disabled{background:#ffffff14}
+#path{background:#141413f2}
+#trail p,#wiki:not(:empty){border-top-color:#ffffff12}
+#trail span,#wiki p{color:#a9a9a3}
+/* cards */
+#cards button{background:#1b1b19}
+#cards button[aria-pressed=true]{background:var(--bg)}
+#cards button[aria-pressed=true]::after{color:var(--bg)}
+#mix{background:#151513}
+#mix .asks button{color:#c8c8c2}
+#mix input{background:var(--bg)}
+#ideas li{border-bottom-color:#ffffff12}
+#ideas .star{color:#55554f}
+/* sketch */
+#tools{background:#191917f2;border-color:#ffffff12}
+#tools [data-t][aria-pressed=false]:hover{background:#ffffff10}
+.tag{background:#0c0c0bcc}
+#side .note{color:#c8c8c2}
+#sel i,#sel .del{background:var(--bg)}
 </style>
 </head>
 <body>
@@ -683,13 +720,13 @@ function frame(t){
   for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
   $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(0, 0, W, H);   // motion trails
+  ctx.fillStyle = 'rgba(12,12,11,.7)'; ctx.fillRect(0, 0, W, H);   // motion trails
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
   for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
   // branches: thin curves from cloud edge to cloud edge
   ctx.lineWidth = 1 / cam.z;
-  const pt = (r, k) => r.ps[k % r.ps.length], hair = (al, fn) => { ctx.strokeStyle = 'rgba(20,20,20,' + al + ')'; ctx.beginPath(); fn(); ctx.stroke(); };
+  const pt = (r, k) => r.ps[k % r.ps.length], hair = (al, fn) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.beginPath(); fn(); ctx.stroke(); };
   ctx.lineWidth = .5 / cam.z;
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
   hair(st.sel ? .008 : .035, () => live.forEach((a, i) => live.forEach((b, j) => { if (j <= i) return;
@@ -730,9 +767,9 @@ function frame(t){
       ctx.beginPath();
       for (const p of r.ps) for (const q of [p.n1, p.n2]) { if (!q) continue; const w = Math.min(p.a, q.a);
         if (w < lo || w >= hi || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > maxL) continue; ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
-      ctx.strokeStyle = `rgba(20,20,20,${al * fade})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
+      ctx.strokeStyle = `rgba(242,242,238,${al * fade})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
     }
-    ctx.fillStyle = '#141414';
+    ctx.fillStyle = '#f2f2ee';
     for (const p of r.ps) { const depth = .55 + .45 * (p.z + 1) / 2, s = (.5 + 1.5 * p.a * p.a) * depth / cam.z;
       ctx.globalAlpha = (.25 + .75 * p.a) * depth * fade; ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2); }
     ctx.globalAlpha = 1;
