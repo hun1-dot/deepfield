@@ -379,7 +379,7 @@ button:hover{background:#00000010;border-color:#00000055}
 <div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
 <button id="out">← 새 주제</button><p id="hint"></p>
 <div id="path"><div id="trail" aria-live="polite"></div><div id="wiki"></div></div>
-<div id="go3"><button id="ovbtn" title="지금까지 만든 걸 한눈에">✦ 한눈에</button><button id="timer" aria-pressed="false" title="10분 동안 뽑기에만 집중">10분</button><button id="next">다 뽑았어요 →</button></div>
+<div id="go3"><button id="timer" aria-pressed="false" title="10분 동안 뽑기에만 집중">10분</button><button id="next">다 뽑았어요 →</button></div>
 <aside id="card" aria-live="polite"></aside>
 <div id="drawer"></div>
 <div id="bar">
@@ -388,7 +388,6 @@ button:hover{background:#00000010;border-color:#00000055}
 </div>
 <div id="memo"><textarea id="memoIn" aria-label="메모" placeholder="이 단어 메모 — 떠오른 생각을 그냥 적어두세요"></textarea></div>
 <div id="tray" aria-live="polite"></div>
-<div id="ovstats" aria-live="polite"><b></b><span></span><small>아무 곳이나 누르면 돌아가요</small></div>
 <div id="weave" role="dialog" aria-label="두 단어 엮기"><small></small><p class="q"></p><input aria-label="한 줄 아이디어" autocomplete="off"></div>
 <div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
 <div id="toast" role="status"></div>
@@ -1318,8 +1317,6 @@ function go(s){
   if (flyBack) chips().forEach((el, i) => flyBack[i] && flyText(words[i], flyBack[i], spot(el), { delay: i * 45, weight: 500, hide: el }));
 }
 $('#out').onclick = () => go(1);
-$('#ovbtn').onclick = e => { e.stopPropagation(); ov.on ? ovClose() : ovOpen(); };
-$('#ovstats').onclick = ovClose;
 const aiLabel = () => $('#aikey').textContent = localStorage.getItem(AIKEY) ? 'AI · Claude Haiku 연결됨' : 'AI 연결하면 더 빨라요';
 aiLabel(); $('#aikey').onclick = () => { const k = prompt('Anthropic API 키를 넣어 주세요. 이 브라우저에만 저장돼요. 비우고 확인하면 연결을 끊어요.', ''); if (k === null) return;
   k.trim() ? localStorage.setItem(AIKEY, k.trim()) : localStorage.removeItem(AIKEY); for (const k2 in genCache) delete genCache[k2]; aiLabel(); };
