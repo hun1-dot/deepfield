@@ -11,6 +11,7 @@
 html{scroll-behavior:smooth}
 body{background:var(--bg);color:var(--fg);font:15px/1.65 Pretendard,"Malgun Gothic",system-ui,sans-serif}
 a{color:inherit}
+body{animation:pagein .5s var(--ease)}@keyframes pagein{from{opacity:0}}
 @keyframes reveal{from{opacity:0;translate:0 12px;filter:blur(3px)}}
 header{position:sticky;top:0;z-index:2;background:#fffffff0;backdrop-filter:blur(8px);border-bottom:1px solid #0000000d}
 header div{max-width:760px;margin:auto;padding:14px 28px;display:flex;gap:18px;align-items:center}

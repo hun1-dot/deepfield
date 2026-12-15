@@ -2,242 +2,209 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Deepfield — 단어 하나에서 아이디어까지</title>
+<title>Deepfield</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-:root{--bg:#fff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--card:#f4f4f6;--ease:cubic-bezier(.22,1,.36,1);--pop:cubic-bezier(.34,1.56,.64,1)}
+:root{--fg:#111;--dim:#8a8a86;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{background:var(--bg);color:var(--fg);font:15px/1.6 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow-x:hidden}
-a{color:inherit}
-@keyframes reveal{from{opacity:0;translate:0 14px;filter:blur(4px)}}
-@keyframes up{from{translate:0 105%}}
-main{transition:opacity .3s var(--ease),translate .3s var(--ease),filter .3s}
-body.out main{opacity:0;translate:0 -16px;filter:blur(4px)}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#fff;color:var(--fg);font:14px/1.4 Pretendard,"Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
 
-/* hero */
-.hero{max-width:1120px;margin:auto;padding:44px 28px 36px;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap}
-.brand{font-size:13px;font-weight:700;letter-spacing:.32em;margin-bottom:28px;animation:reveal .6s var(--ease) backwards}
-h1{font-size:clamp(34px,5.4vw,60px);line-height:1.12;font-weight:800;letter-spacing:-.025em}
-h1 .l{display:block;overflow:hidden;padding-bottom:.06em}
-h1 .l span{display:block;animation:up 1s var(--ease) backwards}
-h1 .l:nth-child(2) span{animation-delay:.09s}
-.sub{color:#55554f;font-size:16.5px;margin-top:14px;max-width:440px;animation:reveal .7s .3s var(--ease) backwards}
-.go{display:flex;gap:10px;flex-wrap:wrap;align-items:center;animation:reveal .7s .4s var(--ease) backwards}
-.btn{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:13px 24px;font-weight:600;transition:scale .2s var(--ease),background .2s,translate .45s var(--ease),box-shadow .3s}
-.btn:hover{background:#0000000a}.btn:active{scale:.96}
-.btn.main{background:var(--fg);color:var(--bg);border-color:var(--fg)}.btn.main:hover{background:#2a2a2a;box-shadow:0 10px 28px #00000030}
-.btn small{font-weight:400;opacity:.65;margin-left:6px}
-.btn .ar{display:inline-block;margin-left:6px;transition:translate .3s var(--ease)}.btn:hover .ar{translate:4px 0}
+/* ---------- the field ---------- */
+#field{position:fixed;inset:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#field.drag{cursor:grabbing}
+.t{position:absolute;left:0;top:0;display:block;will-change:transform;-webkit-user-drag:none}
+.t .in{display:block;position:relative;width:100%;height:100%;overflow:hidden;opacity:0;scale:.6}
+.ready .t .in{opacity:1;scale:1;transition:scale .9s var(--ease) var(--d),opacity .5s var(--d)}
+.settled .t .in{transition:scale .5s var(--ease)}
+.settled .t:hover .in,.t:focus-visible .in{scale:1.06}
+#field.drag .t .in{scale:1}
+.t::after{content:attr(data-cap);position:absolute;left:0;top:calc(100% + 6px);font-size:11px;white-space:nowrap;opacity:0;translate:0 -4px;transition:opacity .25s,translate .35s var(--ease);pointer-events:none}
+.t:hover::after,.t:focus-visible::after{opacity:1;translate:0 0}
+#field.drag .t::after{opacity:0}
+.t:focus-visible{outline:none}.t:focus-visible .in{outline:2px solid var(--fg);outline-offset:3px}
+.far .in{filter:saturate(.85) blur(.6px)}
 
-/* gallery: swipe (or drag) through cards; the next one peeks in */
-#gal{--w:min(84vw,720px);animation:reveal .9s .5s var(--ease) backwards}
-.track{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px calc((100vw - var(--w)) / 2) 8px;scrollbar-width:none;overscroll-behavior-x:contain;cursor:grab}
-.track::-webkit-scrollbar{display:none}
-.track.drag{scroll-snap-type:none;cursor:grabbing;user-select:none}
-.card{flex:none;width:var(--w);height:min(122vw,70vh,580px);min-height:400px;scroll-snap-align:center;background:var(--card);border-radius:28px;display:flex;flex-direction:column;overflow:hidden;transition:opacity .5s var(--ease),scale .5s var(--ease)}
-.card:not(.on){opacity:.55;scale:.97}
-.card p{padding:34px 28px 0;text-align:center;font-size:clamp(18px,2.4vw,22px);font-weight:700;line-height:1.4;letter-spacing:-.01em}
-.card p span{display:block;color:var(--dim);font-weight:600}
-.card svg{flex:1;width:100%;min-height:0;font-family:Pretendard,sans-serif;overflow:visible}
-.ctl{display:flex;justify-content:center;align-items:center;gap:14px;margin:26px 0 56px}
-.dots{display:flex;gap:10px;align-items:center;background:#ececef;border-radius:999px;padding:0 22px;height:56px}
-.dots button{width:8px;height:8px;border:0;padding:0;border-radius:99px;background:#8a8a8e;cursor:pointer;overflow:hidden;position:relative;transition:width .5s var(--ease),background .3s}
-.dots button.on{width:44px;background:#c3c3c7}
-.dots button i{position:absolute;inset:0;background:#6e6e73;border-radius:inherit;transform-origin:left}
-.dots button.on.run i{animation:prog var(--dur) linear both}
-@keyframes prog{from{scale:0 1}}
-#play{width:56px;height:56px;border-radius:50%;border:0;background:#ececef;cursor:pointer;display:grid;place-items:center;transition:scale .2s var(--ease),background .2s}
-#play:hover{background:#e2e2e6}#play:active{scale:.94}
-#play svg{width:18px;height:18px}
-.dots button:focus-visible,#play:focus-visible,.btn:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+/* tile looks: each is a little "photo" of Deepfield */
+.blur{background:radial-gradient(55% 65% at 38% 42%,#ff2a10 0,#ff2a1000 70%),radial-gradient(45% 55% at 72% 70%,#ff9b7d,#ff9b7d00 70%),radial-gradient(40% 40% at 80% 20%,#fff1ea,#fff1ea00),linear-gradient(140deg,#ffd9cf,#f24a2a)}
+.swoosh{background:linear-gradient(170deg,#f3f5fc,#dfe5f6)}
+.mesh{background:radial-gradient(60% 70% at 20% 30%,#d6f23c,#d6f23c00 70%),radial-gradient(60% 70% at 70% 70%,#3c7bf0,#3c7bf000 70%),radial-gradient(50% 60% at 80% 20%,#5ee0e6,#5ee0e600 70%),#f5f7f2}
+.bloom{background:radial-gradient(circle at 25% 30%,#ffd43b 0 13%,#e8a714 15%,#0000 17%),radial-gradient(circle at 62% 26%,#ffcf2e 0 12%,#e39a10 14%,#0000 16%),radial-gradient(circle at 45% 64%,#ffd84a 0 14%,#e6a213 16%,#0000 18%),radial-gradient(circle at 82% 62%,#ffcb2a 0 11%,#df9410 13%,#0000 15%),radial-gradient(circle at 16% 82%,#ffd23a 0 10%,#0000 12%),#ef7414}
+.noir{background:#121212}
+.dots{background:#e8e8e5}
+.paper{background:#f6f5f0}
+.t .in.word{display:grid;place-items:center;text-align:center;line-height:1.1;font-weight:800;letter-spacing:-.03em}
+.word.b{background:#1f4dff;color:#fff}.word.y{background:#ffe14a;color:#111}.word.k{background:#111;color:#fff;font-weight:600}
+.chips{background:#dfe6da}
+.lens{background:linear-gradient(160deg,#e3defa,#c9c1f2)}
+.in svg{position:absolute;inset:0;width:100%;height:100%}
 
-/* card art: static styles are the end state; when a card turns on, each piece plays in from its keyframe */
-svg text{font-size:17px;font-weight:600;text-anchor:middle;dominant-baseline:middle;fill:var(--fg)}
-svg .c{font-size:26px;font-weight:800}
-svg .f{font-size:13px;font-weight:500;fill:var(--dim)}
-svg .s{text-anchor:start}
-svg path{fill:none;stroke:var(--fg);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:0}
-svg *{transform-box:fill-box;transform-origin:center}
-.card.on .an{animation:var(--n) var(--t,.7s) var(--e,var(--ease)) var(--d,0s) both}
-.drift{animation:drift 5s ease-in-out infinite alternate}.drift:nth-child(2n){animation-duration:6.5s;animation-direction:alternate-reverse}
-@keyframes drift{to{translate:5px -7px}}
-@keyframes rv{from{opacity:0;translate:0 12px;filter:blur(3px)}}
-@keyframes dr{from{stroke-dashoffset:1}}
-@keyframes pp{from{scale:0;opacity:0}}
-@keyframes fo{from{opacity:var(--o,1)}}
-@keyframes fl{from{translate:var(--fx) var(--fy);opacity:var(--o,1)}}
-@keyframes tap{from{scale:.3;opacity:.9}}
-@keyframes bold{from{font-weight:500;fill:var(--dim)}}
-@keyframes tb{0%,25%{translate:50px 0}35%,50%{translate:100px 0}60%,78%{translate:150px 0}88%,100%{translate:0 0}}
+/* ---------- chrome ---------- */
+.ui{position:fixed;z-index:200;opacity:0;translate:0 8px;transition:opacity .6s var(--ease) .5s,translate .8s var(--ease) .5s}
+.ready .ui{opacity:1;translate:0 0}
+#brand{left:28px;top:24px;font-size:22px;line-height:1.02;font-weight:600;letter-spacing:-.035em}
+#brand sup{font-size:.55em;vertical-align:.7em;font-weight:500}
+#nav{right:24px;top:22px;display:flex;gap:6px;align-items:center}
+#nav a{font-size:13px;padding:8px 13px;border-radius:999px;background:#ffffffd0;transition:background .2s,scale .15s var(--ease)}
+#nav a:hover{background:#eee}#nav a:active{scale:.96}
+#nav a.go{background:var(--fg);color:#fff;font-weight:600}#nav a.go:hover{background:#333}
+#nav a.go small{font-weight:400;opacity:.7;margin-left:6px}
+#hint{left:28px;bottom:24px;font-size:12px;color:var(--dim);display:flex;gap:8px;align-items:center;pointer-events:none}
+#hint i{width:6px;height:6px;border-radius:50%;background:#1f4dff;animation:blink 1.6s ease-in-out infinite}
+#lead{right:28px;bottom:24px;max-width:290px;text-align:right;font-size:13px;color:#555;pointer-events:none}
+@keyframes blink{50%{opacity:.25}}
 
-@media (max-width:700px){.hero{padding-top:28px}.brand{margin-bottom:22px}.track{gap:12px}.ctl{margin-top:20px}.card p{padding-top:28px}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* tile opens to fill the screen, then we leave */
+#zoom{position:fixed;z-index:300;pointer-events:none}
+#wipe{position:fixed;inset:0;z-index:400;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+body.leaving .t{transition:opacity .35s;opacity:0}
+body.leaving .ui{opacity:0;transition-delay:0s}
+
+@media (max-width:640px){#brand{left:18px;top:16px;font-size:19px}#nav{right:12px;top:12px}#nav a.opt{display:none}#lead{display:none}#hint{left:18px;bottom:18px}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation:none!important}}
 </style>
 </head>
 <body>
-<main>
-  <header class="hero">
-    <div>
-      <div class="brand">DEEPFIELD</div>
-      <h1><span class="l"><span>단어 하나에서</span></span><span class="l"><span>아이디어까지</span></span></h1>
-      <p class="sub">떠오르는 걸 가지로 뻗고, 걸리는 단어를 담아, 스케치로 그려요.</p>
-    </div>
-    <div class="go">
-      <a class="btn main" id="start" href="map.html">시작하기<span class="ar">→</span></a>
-      <a class="btn" href="guide.html">사용법 보기</a>
-    </div>
-  </header>
+<div id="field" aria-label="Deepfield 둘러보기: 끌어서 움직이고 타일을 눌러 열기"></div>
 
-  <section id="gal" aria-roledescription="carousel" aria-label="Deepfield 둘러보기">
-    <div class="track" tabindex="0">
-      <!-- 1 branch out -->
-      <article class="card" aria-label="1/5"><p>단어 하나에서 시작해요.<span>가지는 3개까지만 뻗어요.</span></p>
-        <svg viewBox="0 0 400 320" aria-hidden="true">
-          <path class="an" style="--n:dr;--d:.5s;--t:.8s" pathLength="1" d="M182 160 Q130 120 104 104"/>
-          <path class="an" style="--n:dr;--d:.85s;--t:.8s" pathLength="1" d="M226 160 Q280 128 304 124"/>
-          <path class="an" style="--n:dr;--d:1.2s;--t:.8s" pathLength="1" d="M200 188 Q178 232 190 256"/>
-          <text class="c an" style="--n:rv;--d:.1s" x="200" y="172">가로등</text>
-          <text class="an" style="--n:rv;--d:.9s" x="90" y="88">그림자</text>
-          <text class="an" style="--n:rv;--d:1.25s" x="330" y="112">밤 산책</text>
-          <text class="an" style="--n:rv;--d:1.6s" x="190" y="278">고장</text>
-          <text class="f an" style="--n:rv;--d:2s" x="330" y="290">3 / 3</text>
-        </svg></article>
-      <!-- 2 loose words -->
-      <article class="card" aria-label="2/5"><p>막히면 떠다니는 단어를 눌러요.<span>질문은 새 관점이 돼요.</span></p>
-        <svg viewBox="0 0 400 320" aria-hidden="true">
-          <path pathLength="1" d="M180 150 Q130 120 104 112"/>
-          <text x="86" y="98">비</text>
-          <text class="c" x="200" y="160">우산</text>
-          <g class="drift"><text class="f" x="84" y="252">장마</text></g>
-          <g class="drift"><text class="f" x="338" y="140">어디서?</text></g>
-          <g class="drift"><text class="f an" style="--n:fo;--o:.9;--d:1.3s;--t:.4s;opacity:0" x="300" y="60">편의점</text></g>
-          <circle class="an" style="--n:tap;--d:1s;--t:.7s;opacity:0" cx="300" cy="60" r="26" fill="none" stroke="#141414" stroke-width="1.5"/>
-          <path class="an" style="--n:dr;--d:1.75s" pathLength="1" d="M214 178 Q262 214 276 230"/>
-          <text class="an" style="--n:fl;--fx:6px;--fy:-186px;--d:1.3s;--t:.9s" x="294" y="246">편의점</text>
-        </svg></article>
-      <!-- 3 pick -->
-      <article class="card" aria-label="3/5"><p>걸리는 단어는 ＋로 담아요.<span>담은 단어는 한곳에 모여요.</span></p>
-        <svg viewBox="0 0 400 320" aria-hidden="true">
-          <g stroke="#00000014"><path d="M100 112H300"/><path d="M100 162H300"/><path d="M100 212H300"/></g>
-          <text class="s an" style="--n:bold;--d:.6s;--t:.4s;font-weight:800" x="104" y="90">비</text>
-          <text class="s" style="font-weight:500;fill:#7c7c78" x="104" y="140">잃어버림</text>
-          <text class="s an" style="--n:bold;--d:1.2s;--t:.4s;font-weight:800" x="104" y="190">빌려주기</text>
-          <text class="an" style="--n:fo;--d:.6s;--t:.15s;opacity:0" x="290" y="90">＋</text>
-          <text style="fill:#7c7c78" x="290" y="140">＋</text>
-          <text class="an" style="--n:fo;--d:1.2s;--t:.15s;opacity:0" x="290" y="190">＋</text>
-          <text class="an" style="--n:pp;--d:.62s;--e:var(--pop);--t:.5s;font-weight:800" x="290" y="90">✓</text>
-          <text class="an" style="--n:pp;--d:1.22s;--e:var(--pop);--t:.5s;font-weight:800" x="290" y="190">✓</text>
-          <text class="f s an" style="--n:rv;--d:1.7s" x="100" y="252">담은 단어 2</text>
-          <g class="an" style="--n:fl;--fx:0;--fy:-160px;--o:0;--d:1.8s;--t:.8s"><rect x="100" y="266" width="44" height="30" rx="15" fill="#fff" stroke="#00000022"/><text style="font-size:13px" x="122" y="281">비</text></g>
-          <g class="an" style="--n:fl;--fx:0;--fy:-90px;--o:0;--d:1.95s;--t:.8s"><rect x="152" y="266" width="76" height="30" rx="15" fill="#fff" stroke="#00000022"/><text style="font-size:13px" x="190" y="281">빌려주기</text></g>
-        </svg></article>
-      <!-- 4 combine -->
-      <article class="card" aria-label="4/5"><p>담은 두 단어를 합쳐 봐요.<span>엉뚱한 조합에서 아이디어가 나와요.</span></p>
-        <svg viewBox="0 0 400 320" aria-hidden="true">
-          <g class="an" style="--n:fl;--fx:-70px;--fy:0;--o:0;--d:.2s;--t:.9s"><rect x="78" y="82" width="92" height="44" rx="22" fill="#fff" stroke="#00000022"/><text x="124" y="105">우산</text></g>
-          <g class="an" style="--n:fl;--fx:70px;--fy:0;--o:0;--d:.3s;--t:.9s"><rect x="230" y="82" width="92" height="44" rx="22" fill="#fff" stroke="#00000022"/><text x="276" y="105">빨래</text></g>
-          <text class="an" style="--n:pp;--d:.9s;--e:var(--pop);--t:.5s;font-size:22px;fill:#7c7c78" x="200" y="104">×</text>
-          <path class="an" style="--n:dr;--d:1.2s;--t:.5s" pathLength="1" d="M200 146V196M192 188L200 197L208 188"/>
-          <text class="an" style="--n:rv;--d:1.6s;font-size:19px;font-weight:800" x="200" y="232">비 오는 날 우산꽂이가</text>
-          <text class="an" style="--n:rv;--d:1.78s;font-size:19px;font-weight:800" x="200" y="262">빨래 건조대도 된다면?</text>
-        </svg></article>
-      <!-- 5 sketch -->
-      <article class="card" aria-label="5/5"><p>스케치로 가져가 그려요.<span>선·도형·아이콘, 펜슬도 돼요.</span></p>
-        <svg viewBox="0 0 400 320" aria-hidden="true">
-          <path class="an" style="--n:dr;--d:.3s;--t:.9s" pathLength="1" d="M62 64 L168 60 L172 148 L64 152 Z"/>
-          <text class="an" style="--n:pp;--d:1s;--e:var(--pop);--t:.5s" x="116" y="106">우산</text>
-          <path class="an" style="--n:dr;--d:.75s;--t:.9s" pathLength="1" d="M224 106 A58 44 0 1 1 340 106 A58 44 0 1 1 224 106"/>
-          <text class="an" style="--n:pp;--d:1.3s;--e:var(--pop);--t:.5s" x="282" y="106">빨래</text>
-          <path class="an" style="--n:dr;--d:1.5s;--t:.5s" pathLength="1" d="M176 104 Q198 96 218 104M208 96L219 104L208 111"/>
-          <path class="an" style="--n:dr;--d:1.9s;--t:1s;stroke-width:2" pathLength="1" d="M90 206 C120 186 140 226 170 206 S220 186 250 206 S300 226 320 200"/>
-          <rect x="96" y="262" width="208" height="38" rx="19" fill="#e8e8ea"/>
-          <rect class="an" style="--n:tb;--t:2.6s;--e:ease;--d:.2s;filter:drop-shadow(0 1px 3px #0002)" x="100" y="266" width="50" height="30" rx="15" fill="#fff"/>
-          <g style="font-size:12.5px"><text x="125" y="282">펜</text><text x="175" y="282">네모</text><text x="225" y="282">원</text><text x="275" y="282">화살표</text></g>
-        </svg></article>
-    </div>
-    <div class="ctl">
-      <div class="dots" role="tablist" aria-label="카드 고르기"></div>
-      <button id="play" aria-label="자동 넘기기 멈춤"></button>
-    </div>
-  </section>
-</main>
+<a id="brand" class="ui" href="index.html">Deep<br>field<sup>®</sup></a>
+<nav id="nav" class="ui">
+  <a class="opt" href="guide.html">사용법</a>
+  <a class="opt" href="sketch.html">스케치</a>
+  <a class="go" id="start" href="map.html">시작하기<small hidden></small></a>
+</nav>
+<p id="hint" class="ui"><i></i><span>끌어서 둘러보고, 눌러서 열어 보세요</span></p>
+<p id="lead" class="ui">단어 하나에서 아이디어까지. 떠오르는 걸 가지로 뻗고, 걸리는 단어를 담아, 스케치로 그려요.</p>
+<div id="wipe"></div>
+
 <script>
-{
-const $ = s => document.querySelector(s);
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
+const $ = s => document.querySelector(s), field = $('#field');
 
 // returning visitor: the main button says what they'll come back to
 try {
   const m = JSON.parse(localStorage.getItem('deepfield.map.v1') || 'null'), root = m?.nodes?.find(n => !n.parent);
-  if (root) { const a = $('#start'); a.firstChild.textContent = '이어서 하기'; const s = document.createElement('small'); s.textContent = `'${root.text}' · 단어 ${m.nodes.length}개`; a.insertBefore(s, a.lastChild); }
+  if (root) { const a = $('#start'), s = a.querySelector('small'); a.firstChild.textContent = '이어서 하기'; s.textContent = `${root.text} · ${m.nodes.length}`; s.hidden = false; }
 } catch (e) {}
 
-// ---------- gallery ----------
-const DUR = 5500, track = $('.track'), cards = [...document.querySelectorAll('.card')], dots = $('.dots');
-dots.innerHTML = cards.map((c, i) => `<button role="tab" aria-label="${i + 1}번째 카드"><i></i></button>`).join('');
-dots.style.setProperty('--dur', DUR + 'ms');
-const dotEls = [...dots.children];
-const ICON = { play: '<svg viewBox="0 0 18 18"><path d="M4 2.5v13l11-6.5z" fill="#1d1d1f"/></svg>', pause: '<svg viewBox="0 0 18 18"><path d="M4 3h3.4v12H4zM10.6 3H14v12h-3.4z" fill="#1d1d1f"/></svg>', again: '<svg viewBox="0 0 18 18"><path d="M9 3a6 6 0 1 1-5.6 3.9" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round"/><path d="M2 2.6v4.6h4.6" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
-let cur = -1, playing = !calm, timer = 0, seen = false;
+// ---------- tile kinds: [look, caption, where it opens, inner art] ----------
+const G = 'guide.html';
+const KINDS = [
+  ['blur',   '뻗기 — 단어 하나에서 시작', G + '#map', ''],
+  ['swoosh', '떠다니는 단어', G + '#map', '<svg viewBox="0 0 200 120" preserveAspectRatio="none"><path d="M-10 92C50 40 120 22 210 58" stroke="#8aa3ff" stroke-width="18" fill="none" opacity=".35"/><path d="M-10 92C50 40 120 22 210 58" stroke="#1f46ff" stroke-width="4" fill="none"/></svg>'],
+  ['mesh',   '합치기 — 두 단어를 하나로', G + '#map', ''],
+  ['bloom',  '＋로 담기', G + '#map', ''],
+  ['noir',   '스케치', 'sketch.html', '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect x="30" y="18" width="40" height="64" rx="6" fill="#2a2a2a"/><rect x="35" y="26" width="30" height="40" rx="2" fill="#ff3d24"/><rect x="35" y="70" width="18" height="3" rx="1.5" fill="#777"/></svg>'],
+  ['dots',   '도구 — V P R O A T', G + '#sketch', '<svg viewBox="0 0 100 70" preserveAspectRatio="xMidYMid slice"><g fill="#555"><circle cx="20" cy="22" r="5"/><circle cx="34" cy="22" r="5"/><circle cx="27" cy="34" r="5"/><circle cx="20" cy="46" r="5"/><circle cx="34" cy="46" r="5"/></g><g fill="none" stroke="#9a9a95" stroke-width="1.2"><rect x="52" y="16" width="34" height="36" rx="2"/><path d="M52 28h34M52 40h34M63 16v36M75 16v36"/></g></svg>'],
+  ['paper',  '맵 — 가지는 3개까지', 'map.html', '<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"><g stroke="#111" stroke-width="1.2" fill="none"><path d="M60 45L24 22M60 45L98 26M60 45L64 76"/></g><g font-family="Pretendard,sans-serif" font-size="8" text-anchor="middle"><rect x="44" y="38" width="32" height="14" rx="7" fill="#111"/><text x="60" y="48" fill="#fff" font-weight="700">가로등</text><text x="24" y="19">밤</text><text x="98" y="23">그림자</text><text x="64" y="86">벤치</text></g></svg>'],
+  ['paper',  '그리기 — 손 떨림 보정', G + '#sketch', '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><path d="M18 64c8-20 18-30 26-18s4 26 14 16 10-34 24-30" stroke="#111" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="22" y="20" width="26" height="18" rx="2" stroke="#1f4dff" stroke-width="1.6" fill="none"/></svg>'],
+  ['word b', '단어 하나로 시작', 'map.html', '가로등'],
+  ['word y', '단어 하나로 시작', 'map.html', '우산'],
+  ['word k', '질문 — 막히면 물어봐요', G + '#map', '밤에만<br>쓰는 건?'],
+  ['chips',  '담은 단어', G + '#map', '<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice"><g font-family="Pretendard,sans-serif" font-size="9" font-weight="600"><rect x="14" y="18" width="38" height="18" rx="9" fill="#fff"/><text x="24" y="30">우산</text><rect x="58" y="18" width="46" height="18" rx="9" fill="#fff"/><text x="68" y="30">편의점</text><rect x="14" y="42" width="40" height="18" rx="9" fill="#111"/><text x="24" y="54" fill="#fff">빨래</text></g></svg>'],
+  ['lens',   '렌즈 — 대신 쓰는 것', G + '#map', '<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice"><rect x="12" y="30" width="96" height="22" rx="11" fill="#ffffff70"/><rect x="16" y="33" width="40" height="16" rx="8" fill="#fff"/></svg>'],
+  ['mesh',   '아이패드·폰에서', G + '#touch', ''],
+  ['blur',   '비교 — 나란히 놓고 보기', G + '#map', ''],
+];
 
-const xOf = i => cards[i].offsetLeft - cards[0].offsetLeft;
-function show(i){                    // light up card i: its art replays, its dot stretches
-  if (i === cur) return; cur = i;
-  cards.forEach((c, k) => { c.classList.toggle('on', k === i); c.setAttribute('aria-hidden', k !== i); });
-  cards[i].classList.remove('on'); void cards[i].offsetWidth; cards[i].classList.add('on');
-  dotEls.forEach((d, k) => { d.classList.toggle('on', k === i); d.setAttribute('aria-selected', k === i); });
-  tick();
+// ---------- layout: a jittered grid on a wrapping plane, with depth ----------
+let W, H, tiles = [], ox = 0, oy = 0, vx = 0, vy = 0;
+const mod = (a, n) => ((a % n) + n) % n;
+const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+function build() {
+  const vw = innerWidth, vh = innerHeight, k = vw < 640 ? .72 : 1;
+  W = Math.max(1500, vw + 520); H = Math.max(1100, vh + 520);   // wider than the screen, so wrapping happens off-screen
+  const r = rng(7), cols = Math.round(W / (185 * k)), rows = Math.round(H / (165 * k));
+  field.innerHTML = ''; tiles = [];
+  let n = 0;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    if (r() > .78) continue;
+    const kind = KINDS[n++ % KINDS.length], d = .55 + r() * .6;   // depth: far tiles are small and slow
+    const w = Math.round((62 + r() * 105) * d * k), h = Math.round(w * [.62, .75, 1, 1.25, .8][Math.floor(r() * 5)]);
+    const a = document.createElement('a');
+    a.className = 't' + (d < .7 ? ' far' : ''); a.href = kind[2]; a.dataset.cap = kind[1]; a.draggable = false;
+    a.style.cssText = `width:${w}px;height:${h}px;z-index:${Math.round(d * 100)}`;
+    a.innerHTML = `<span class="in ${kind[0]}" style="font-size:${Math.round(w / (kind[0] == 'word k' ? 7 : 4.5))}px">${kind[3]}</span>`;
+    tiles.push({ el: a, bx: (i + r() * .45) * (W / cols), by: (j + r() * .45) * (H / rows), d, w, h });
+    field.appendChild(a);
+  }
+  place();
+  const cx = vw / 2, cy = vh / 2;   // entrance: tiles pop in from the centre outwards
+  for (const t of tiles) t.el.firstChild.style.setProperty('--d', (Math.hypot(t.x + t.w / 2 - cx, t.y + t.h / 2 - cy) / 1400).toFixed(2) + 's');
 }
-let target = null;   // while a programmatic glide passes other cards, don't light them up
-function go(i){ target = i; track.scrollTo({ left: xOf(i), behavior: calm ? 'auto' : 'smooth' }); show(i); }
-function tick(){                     // restart the progress fill and the timer for the active card
-  clearTimeout(timer); const d = dotEls[cur]; d.classList.remove('run');
-  if (!playing || !seen) return paint();
-  void d.offsetWidth; d.classList.add('run');
-  timer = setTimeout(() => { if (cur < cards.length - 1) go(cur + 1); else { playing = false; paint(); } }, DUR);
-  paint();
+
+function place() {
+  for (const t of tiles) {
+    t.x = mod(t.bx + ox * t.d, W) - 260; t.y = mod(t.by + oy * t.d, H) - 260;
+    t.el.style.transform = `translate3d(${t.x}px,${t.y}px,0)`;
+  }
 }
-function paint(){ const end = !playing && cur === cards.length - 1 && seen; $('#play').innerHTML = playing ? ICON.pause : end ? ICON.again : ICON.play; $('#play').setAttribute('aria-label', playing ? '자동 넘기기 멈춤' : '자동 넘기기 재생'); }
-function stop(){ if (!playing) return; playing = false; tick(); }
 
-$('#play').onclick = () => { if (playing) return stop(); playing = true; if (cur === cards.length - 1) { cur = -1; go(0); } else tick(); };
-dotEls.forEach((d, i) => d.onclick = () => { stop(); go(i); });
+// ---------- motion: drag with inertia, wheel, arrow keys ----------
+let raf = 0, down = null, moved = 0, lx, ly, lt;
+function loop() {
+  if (!down) { vx *= .94; vy *= .94; ox += vx; oy += vy; }
+  place();
+  raf = (down || Math.abs(vx) + Math.abs(vy) > .05) ? requestAnimationFrame(loop) : 0;
+}
+const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
 
-// whichever card sits closest to the middle is the current one
-let raf = 0;
-track.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
-  const mid = track.scrollLeft; let best = 0; cards.forEach((c, i) => { if (Math.abs(xOf(i) - mid) < Math.abs(xOf(best) - mid)) best = i; });
-  if (target != null) { if (best === target && Math.abs(xOf(best) - mid) < 2) target = null; return; } show(best); }); }, { passive: true });
-['touchstart', 'wheel'].forEach(t => track.addEventListener(t, () => { target = null; stop(); }, { passive: true }));
-track.addEventListener('keydown', e => { if (e.key === 'ArrowRight' && cur < cards.length - 1) { stop(); go(cur + 1); } if (e.key === 'ArrowLeft' && cur > 0) { stop(); go(cur - 1); } });
-
-// mouse: drag the track like a phone swipe, then settle on the nearest card
-let drag = null;
-track.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; stop(); target = null; drag = { x: e.clientX, s: track.scrollLeft, i: cur, moved: false }; });
-addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 4 && !drag.moved) { drag.moved = true; track.classList.add('drag'); } if (drag.moved) track.scrollLeft = drag.s - dx; });
-addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; if (!d.moved) return; track.classList.remove('drag');
-  const dx = e.clientX - d.x, i = Math.abs(dx) > 50 ? d.i + (dx < 0 ? 1 : -1) : d.i;
-  go(Math.max(0, Math.min(cards.length - 1, i))); });
-
-// start (and autoplay) only once the gallery is on screen
-show(0);
-new IntersectionObserver(es => { if (es[0].isIntersecting && !seen) { seen = true; const c = cards[0]; c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); tick(); } }, { threshold: .4 }).observe(track);
-paint();
-
-// magnetic buttons
-if (fine && !calm) document.querySelectorAll('.btn').forEach(b => {
-  b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); b.style.translate = `${(e.clientX - r.left - r.width / 2) * .25}px ${(e.clientY - r.top - r.height / 2) * .35}px`; });
-  b.addEventListener('pointerleave', () => b.style.translate = '');
+field.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  down = e.target.closest('.t') || field;
+  moved = 0; lx = e.clientX; ly = e.clientY; lt = e.timeStamp; vx = vy = 0;
+  field.setPointerCapture(e.pointerId); kick();
+});
+field.addEventListener('pointermove', e => {
+  if (!down) return;
+  const dx = e.clientX - lx, dy = e.clientY - ly, dt = Math.max(1, e.timeStamp - lt);
+  ox += dx; oy += dy; moved += Math.abs(dx) + Math.abs(dy);
+  vx = dx / dt * 16; vy = dy / dt * 16; lx = e.clientX; ly = e.clientY; lt = e.timeStamp;
+  if (moved > 6) field.classList.add('drag');
+});
+const up = e => {
+  if (!down) return;
+  const hit = down; down = null; field.classList.remove('drag');
+  if (e.timeStamp - lt > 80) vx = vy = 0;   // held still before letting go: no fling
+  if (moved < 6 && hit !== field) open(hit); else kick();
+};
+field.addEventListener('pointerup', up); field.addEventListener('pointercancel', up);
+// pointer taps open via pointerup; keyboard Enter (detail 0) opens here
+field.addEventListener('click', e => { const t = e.target.closest('.t'); if (t) { e.preventDefault(); if (e.detail === 0) open(t); } });
+addEventListener('wheel', e => { e.preventDefault(); vx = vy = 0; ox -= e.deltaX; oy -= e.deltaY; place(); }, { passive: false });
+addEventListener('keydown', e => {
+  const k = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (k) { e.preventDefault(); vx = k[0] * 14; vy = k[1] * 14; kick(); }
 });
 
-// leaving: the page lifts away before the next one loads
-document.querySelectorAll('a.btn').forEach(a => a.addEventListener('click', e => {
-  if (calm || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
-  e.preventDefault(); document.body.classList.add('out'); setTimeout(() => location.href = a.href, 280);
-}));
-addEventListener('pageshow', e => { if (e.persisted) document.body.classList.remove('out'); });   // back button from bfcache
+// ---------- opening a tile: it grows to fill the screen, then the next page fades in ----------
+let leaving = false;
+function open(t) {
+  if (leaving) return; leaving = true;
+  const r = t.firstChild.getBoundingClientRect(), z = t.firstChild.cloneNode(true);
+  z.id = 'zoom'; z.style.cssText += `;opacity:1;scale:1;transition:none`;
+  document.body.appendChild(z); document.body.classList.add('leaving');
+  z.animate([{ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' },
+             { left: '0px', top: '0px', width: innerWidth + 'px', height: innerHeight + 'px' }],
+            { duration: 650, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' });
+  setTimeout(() => $('#wipe').style.opacity = 1, 560);
+  setTimeout(() => location.href = t.href, 820);
 }
+// header links leave with the same white wipe
+for (const a of document.querySelectorAll('a.ui, .ui a')) a.addEventListener('click', e => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); document.body.classList.add('leaving'); $('#wipe').style.opacity = 1; setTimeout(() => location.href = a.href, 260);
+});
+addEventListener('pageshow', e => { if (e.persisted) { leaving = false; document.body.classList.remove('leaving'); $('#wipe').style.opacity = 0; $('#zoom')?.remove(); } });
+
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
+build();
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  document.body.classList.add('ready');
+  setTimeout(() => document.body.classList.add('settled'), 1800);
+}));
 </script>
 </body>
 </html>
