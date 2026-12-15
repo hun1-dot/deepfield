@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0b0d"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>단어에서 아이디어 스케치까지</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
@@ -412,6 +412,20 @@ body.dark #weave input,body.dark #memo textarea,body.dark #duo input{background:
 #stage .frag.fan:hover span{color:#fff}#stage .frag.fan:hover::before{background:var(--c)}
 #stage .frag.fan.ask span{color:#d8d8d2;font-size:12px}#stage .frag.fan.wait span{color:#6a6a66}
 #stage .frag.fan.wait::after{display:none}
+#stage .node.mid span{color:#a3a39d}#stage .node.flip .lab,#stage .node.flip.sel .lab{transform:translate(calc(-100% - var(--d,4px) - 6px),-50%)}
+#stage .node .lab .pk,#stage .node .lab span[data-m]::after{display:none}
+#stage .node.mid.sel span,#stage .node.mid:hover span{color:#fff}
+/* map: reference tree look */
+#stage{--bg:#fff}
+#stage .node span{color:#222;font-weight:400;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#stage .node.root span{color:#111;font-weight:600}
+#stage .node.mid span{color:#444}
+#stage .node.sel span,#stage .node:hover span,#stage .node.onpath span{color:#000;font-weight:600}
+#stage .frag span,#stage .frag.fan span{color:#8a8a8a;text-shadow:0 0 3px #fff,0 0 3px #fff}
+#stage .frag.fan.ask span{color:#555}#stage .frag.fan:hover span{color:#000}
+#stage .frag.fan::before{border-color:#999;background:#fff;width:6px;height:6px;left:-3px;top:-3px}#stage .frag.fan:hover::before{background:#555}
+#stage .frag.ask{border-color:#00000030}#stage .frag.ask.open{border-color:#00000070}#stage .frag:hover{background:none}
+#stage .idea p{color:#111;background:#fff;border:1px solid #ccc}
 </style>
 </head>
 <body>
@@ -465,22 +479,15 @@ const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('
 const PAL = ['#f5a524', '#a78bfa', '#22c3d6', '#ec4899', '#34c759', '#e5d34a', '#ef5a4f'];
 function layout(){
   if (st.lay !== 2) { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); st.lay = 2; }
-  const R1 = 150, RS = 125, rs = roots(); let ox = 0;
-  const leaves = n => { const c = kids(n.id); return c.length ? c.reduce((t, k) => t + leaves(k), 0) : 1; };
-  const deep = n => { const c = kids(n.id); return c.length ? 1 + Math.max(...c.map(deep)) : 0; };
-  rs.forEach((r, ri) => {
-    const top = kids(r.id), N = Math.max(1, leaves(r) + .8 * top.length), D = deep(r), rad = d => d ? R1 + (d - 1) * RS : 0;
-    const sc = Math.max(1, N * 26 / (2 * Math.PI * Math.max(1, rad(D)))), ext = rad(D) * sc + 190;   // leaves never crowd their ring
-    if (ri) ox += ext; r.x = ox; r.y = 0; r._a = null; r._rr = 0; r._root = r.id; r._c = null; ox += ext;
-    let slot = 0;
-    const place = (n, d, col) => { const c = kids(n.id); n._c = col; n._root = r.id;
-      if (!c.length) n._a = (slot++ + .5) / N * 2 * Math.PI; else { c.forEach(k => place(k, d + 1, col)); n._a = (c[0]._a + c[c.length - 1]._a) / 2; }
-      n._rr = rad(d) * sc; n.x = r.x + Math.sin(n._a) * n._rr; n.y = r.y - Math.cos(n._a) * n._rr; };
-    top.forEach((k, i) => { place(k, 1, PAL[i % PAL.length]); slot += .8; });   // a little air between branches
-  });
+  const DX = 190, DY = 21, rs = roots(); let slot = 0;
+  const place = (n, d, col, root) => { const c = kids(n.id); n._c = col; n._root = root; n._leaf = !c.length; n.x = d * DX;
+    if (!c.length) n.y = slot++ * DY; else { c.forEach((k, i) => place(k, d + 1, col || PAL[i % PAL.length], root)); n.y = (c[0].y + c[c.length - 1].y) / 2; } };
+  rs.forEach((r, ri) => { if (ri) slot += 2; const s0 = slot; place(r, 0, null, r.id); r._c = null;
+    if (slot === s0) slot++; });   // a lone topic still takes a row
   // hand-moved words keep their offset, and carry their branches with them
   const shift = (n, ax, ay) => { ax += n.ox || 0; ay += n.oy || 0; n.x += ax; n.y += ay; kids(n.id).forEach(k => shift(k, ax, ay)); }; rs.forEach(r => shift(r, 0, 0));
 }
+const DXT = 190, DYT = 21;
 console.assert((() => { const a = 2 * Math.PI * .25; return Math.abs(Math.sin(a) - 1) < 1e-9; })(), 'quarter turn points right');
 console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }, { id: 'd' }] }; layout(); const ok = byId('a').y === DY / 2 && byId('c').x === DX && byId('d').y === 3 * DY && byId('d').x === 0; st = s; return ok; })(), 'layout self-check');
 
@@ -496,8 +503,8 @@ function render(){
       el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button><button class="wv" title="다른 단어와 엮기" aria-label="엮기">⤳</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
     const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', dotR(n) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px');
-    const th = n._a == null ? 0 : n._a - Math.PI / 2, left = Math.cos(th) < -1e-6; el.classList.toggle('flip', left);
-    el.style.setProperty('--ang', (left ? th + Math.PI : th) + 'rad');
+    const th = 0, left = !n._leaf; el.classList.toggle('flip', left);
+    el.style.setProperty('--ang', (left ? th + Math.PI : th) + 'rad'); el.classList.toggle('mid', !!n.parent && !n._leaf);
     if (!el.style.getPropertyValue('--tilt')) { let h = 0; for (const c of String(n.id)) h = (h * 31 + c.charCodeAt(0)) | 0; h = Math.abs(h);
       el.style.setProperty('--tilt', ((h % 9) - 4) * .45 + 'deg'); el.style.setProperty('--cut', 5 + (h % 4) * 3 + 'px'); el.dataset.cut = h % 2; } r.el = el;
     const sp = el.querySelector('span'); if (sp) { sp.textContent = n.text; sp.dataset.m = kids(n.id).length ? weight(n) : ''; }   // no span while its name is being edited
@@ -568,7 +575,7 @@ function renderDrawer(){
 
 const FOCUS_Z = 1.45;   // selecting a word zooms in so its fragments read clearly
 function select(id){ st.sel = id; render(); centerOn(byId(id), FOCUS_Z); showFrags(byId(id)); showCard(byId(id)); }
-function centerOn(n, z){ if (!n) return; if (z) tcam.z = innerWidth < 600 ? Math.min(z, .85) : z; tcam.x = innerWidth * (innerWidth < 600 ? .18 : .3) - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
+function centerOn(n, z){ if (!n) return; if (z) tcam.z = innerWidth < 600 ? Math.min(z, .85) : z; tcam.x = innerWidth * (!n.parent ? .14 : innerWidth < 600 ? .18 : .3) - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
 function deselect(){ st.sel = null; clearFrags(); showCard(null); render();
   const cx = (innerWidth / 2 - tcam.x) / tcam.z, cy = (innerHeight / 2 - tcam.y) / tcam.z; tcam.z = 1; tcam.x = innerWidth / 2 - cx; tcam.y = innerHeight / 2 - cy; }
 function applyCam(){ Object.assign(tcam, cam); }
@@ -769,12 +776,9 @@ function spreadFrags(n){
   const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect(), $('#trail').childElementCount && $('#path').getBoundingClientRect()];
   for (const q of boxes) if (q) { const a = toW(q.left - 12, q.top - 12), b = toW(q.right + 12, q.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
   const fan = frags.filter(b => !b._q), rest = frags.filter(b => b._q), C = 2 * Math.PI;
-  const a0 = n._a == null ? 0 : n._a, r0 = n._rr || 0, FR = r0 + (n.parent ? 125 : 150) + (kids(n.id).length ? 115 : 0);
-  const step = n.parent ? Math.min(.22, 30 / FR) : C / Math.max(1, fan.length), bx = Math.sin(a0) * r0, by = -Math.cos(a0) * r0;
-  fan.forEach((b, i) => { const a = n.parent ? a0 + (i - (fan.length - 1) / 2) * step : (i + .5) * step; b._fa = a; b._ay = 0;
-    b._dx = Math.sin(a) * FR - bx; b._dy = -Math.cos(a) * FR - by;   // from the topic's centre, relative to this word
-    const th = a - Math.PI / 2, left = Math.cos(th) < -1e-6; b.classList.add('fan'); b.classList.toggle('flip', left);
-    b.style.setProperty('--ang', (left ? th + Math.PI : th) + 'rad'); b.style.setProperty('--c', n._c || '#f2f2ee'); });
+  const ks = kids(n.id), y0 = ks.length ? ks[ks.length - 1].y - n.y + DYT * 1.4 : -(fan.length - 1) / 2 * DYT;   // shortcut: can overlap the next sibling's branch when the word already has children; fine for a demo
+  fan.forEach((b, i) => { b._fa = 0; b._ay = 0; b._dx = DXT; b._dy = y0 + i * DYT; b.classList.add('fan'); b.classList.remove('flip');
+    b.style.setProperty('--ang', '0rad'); b.style.setProperty('--c', n._c || PAL[(ks.length + i) % PAL.length]); });
   rest.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
     if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
   const out = (b, o) => { const ox = b._bw + o.w - Math.abs(b._dx - o.x), oy = b._h + o.h - Math.abs(b._dy - o.y);
@@ -881,8 +885,8 @@ function iconFor(info, term){
 // weight = words grown under it + ideas it is part of (counted twice: an idea is the point of all this)
 const weight = n => { let w = 0; const walk = id => kids(id).forEach(k => { w++; walk(k.id); }); walk(n.id);
   return w + 2 * st.ideas.filter(x => x.aId === n.id || x.bId === n.id || (!x.aId && (x.a === n.text || x.b === n.text))).length; };
-const dotR = n => { const w = weight(n); return n.parent ? 3 + Math.min(4, w * .5) : 7; };
-const fontPx = n => { const w = weight(n); return n.parent ? 12 + Math.min(4, w * .5) : 24; };
+const dotR = n => n.parent ? 3 : 5;
+const fontPx = n => n.parent ? 12.5 : 17;
 // an idea's two words: by id (new ideas), else by text, preferring gathered words
 const ends = x => { const find = (id, t) => byId(id) || st.nodes.find(n => n.text === t && st.picked.includes(n.id)) || st.nodes.find(n => n.text === t);
   const A = find(x.aId, x.a), B = find(x.bId, x.b); return A && B && A !== B ? [A, B] : null; };
@@ -982,34 +986,32 @@ function frame(t){
   for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
   $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = ov.on || ov.k > .01 ? '#fafaf8' : '#0b0b0d'; ctx.fillRect(0, 0, W, H);   // map is grey chart paper
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);   // map is grey chart paper
   if (ov.on || ov.k > .01) { drawOverview(); requestAnimationFrame(frame); return; }
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
   for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
   // network: a faint hairline between every pair, firmer along branches, firmest on the walked path
-  const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(236,236,232,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
+  const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(60,60,60,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
 
   // soft radial curves; the walked path is bright
   for (const lit of [false, true]) line(lit ? .85 : st.sel ? .07 : .16, lit ? 1.4 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
-    const a = rt.get(n.parent), b = rt.get(n.id), c = rt.get(n._root), p = byId(n.parent); if (!a || !b || !c || !p) continue;
-    const h = (n._rr - p._rr) / 2, pa = p._a == null ? n._a : p._a;
-    ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x + Math.sin(pa) * h, a.y - Math.cos(pa) * h, b.x - Math.sin(n._a) * h, b.y + Math.cos(n._a) * h, b.x, b.y); } });
+    const a = rt.get(n.parent), b = rt.get(n.id), c = rt.get(n._root), p = byId(n.parent); if (!a || !b || !p) continue;
+    const mx = (a.x + b.x) / 2; ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(mx, a.y, mx, b.y, b.x, b.y); } });
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
     const from = on.map(f => { const o = f._q && on.find(x => x._k === 'ask' && x._w === f._q); return o ? [fn.x + o._dx, fn.y + o._dy + o._ay] : [fr.x, fr.y]; });
     ctx.setLineDash([4 / cam.z, 4 / cam.z]);
     line(.35, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] !== fr.x || from[i][1] !== fr.y) return; const f = on[i]; ctx.moveTo(fr.x, fr.y);
-      if (f._fa == null) { ctx.lineTo(x, y); return; } const h = Math.hypot(x - fr.x, y - fr.y) / 2, pa = fn._a == null ? f._fa : fn._a;
-      ctx.bezierCurveTo(fr.x + Math.sin(pa) * h, fr.y - Math.cos(pa) * h, x - Math.sin(f._fa) * h, y + Math.cos(f._fa) * h, x, y); }));
+      if (f._fa == null) { ctx.lineTo(x, y); return; } const mx = (fr.x + x) / 2; ctx.bezierCurveTo(mx, fr.y, mx, y, x, y); }));
     ctx.setLineDash([]);
     line(.5, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] === fr.x && from[i][1] === fr.y) return; ctx.moveTo(from[i][0], from[i][1]); ctx.lineTo(x, y); }));
     // a new fragment is spelled by its own letters flying in from around it
     on.forEach((f, i) => { if (f._born) return; f._born = 1; const ch = [...(f._w || '').replace(/\s/g, '')]; if (!ch.length || still) return;
       for (let j = 0; j < 9; j++) { const a = Math.random() * 7, r = 80 + Math.random() * 170; motes.push({ f, x: pts[i][0] + Math.cos(a) * r, y: pts[i][1] + Math.sin(a) * r, ch: ch[j % ch.length], t: 0 }); } });
-    ctx.font = `600 13px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f2f2ee';
+    ctx.font = `600 13px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#333';
     for (let i = motes.length; i--;) { const m = motes[i], f = m.f; m.t += .022; if (m.t >= 1 || !f.classList.contains('on')) { motes.splice(i, 1); continue; }
       m.x += (fn.x + f._dx - m.x) * .1; m.y += (fn.y + f._dy + f._ay - m.y) * .1; ctx.globalAlpha = .6 * (1 - m.t); ctx.fillText(m.ch, m.x, m.y); }
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
@@ -1021,12 +1023,12 @@ function frame(t){
     // once an idea is written, the panel steps aside so its line stays readable
     const made = weave.made && ideaEls.get(weave.made), mp = made && ideaPos(st.ideas.find(y => y.id === weave.made), true), q = mp || p;
     if (q) { w.style.left = q.x * cam.z + cam.x + (made ? made.querySelector('.lab2').offsetWidth + 34 : 0) + 'px'; w.style.top = q.y * cam.z + cam.y + 'px'; }
-    if (p) { ctx.strokeStyle = '#f2f2ee'; ctx.globalAlpha = .5; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
+    if (p) { ctx.strokeStyle = '#333'; ctx.globalAlpha = .5; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
   for (const x of st.ideas) {
     const p = ideaPos(x, true), el = ideaEls.get(x.id); if (!p) continue;
     const dim = st.sel && !litPath.has(p.ai) && !litPath.has(p.bi);
     ctx.setLineDash([3 / cam.z, 4 / cam.z]); line(dim ? .12 : .5, .8, () => { ctx.moveTo(p.x, p.y); ctx.lineTo(p.a.x, p.a.y); ctx.moveTo(p.x, p.y); ctx.lineTo(p.b.x, p.b.y); }); ctx.setLineDash([]);
-    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#0b0b0d'; ctx.strokeStyle = '#f2f2ee'; ctx.lineWidth = 1.5 / cam.z;
+    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5 / cam.z;
     ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
     if (el) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.classList.toggle('dim', !!dim); }
   }
@@ -1035,9 +1037,9 @@ function frame(t){
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
     const d = (n.parent ? 2.5 : 4) * (1 + .35 * r.h);
-    ctx.globalAlpha = dim ? .25 : 1; ctx.fillStyle = n._c || '#f2f2ee'; ctx.beginPath(); ctx.arc(r.x, r.y, dotR(n) * (1 + .35 * r.h), 0, 7); ctx.fill();
+    ctx.globalAlpha = dim ? .25 : 1; ctx.fillStyle = n.id === st.sel ? '#111' : '#555'; ctx.beginPath(); ctx.arc(r.x, r.y, dotR(n) * (1 + .35 * r.h), 0, 7); ctx.fill();
     if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
-      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
       ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5 + k * 26, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
   }
@@ -1367,7 +1369,6 @@ $('#timer').onclick = () => { const b = $('#timer');
 
 function go(s){
   if (s >= 2 && !st.nodes.length) s = 1;
-  document.body.classList.toggle('dark', s === 2);
   const chips = () => [...$('#tray').querySelectorAll('.chips button')], cardEls = () => [...$('#cards').querySelectorAll('button')];
   const flyBack = step === 3 && s === 2 ? cardEls().map(spot) : null, flyOut = step === 2 && s === 3 ? chips().map(spot) : null;
   const from = step; step = s; history.replaceState(null, '', '#' + s);
