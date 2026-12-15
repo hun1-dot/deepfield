@@ -12,6 +12,19 @@
 html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.5 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow:hidden}
 button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
 button:hover{background:#0000000a;border-color:#00000045}
+:root{--ease:cubic-bezier(.22,1,.36,1);--pop:cubic-bezier(.34,1.96,.64,1)}
+button{transition:background .15s,border-color .15s,color .25s,scale .15s var(--ease)}button:active{scale:.97}
+@keyframes rise{from{opacity:0;translate:0 8px;scale:.97;filter:blur(2px)}}            /* panels: toast-style open */
+@keyframes reveal{from{opacity:0;translate:0 12px;filter:blur(3px)}}                   /* new text: line reveal */
+@keyframes pop{0%{scale:1}40%{scale:.8}100%{scale:1}}                                 /* like-button pop */
+#icons.on{animation:rise .35s var(--ease)}
+/* tab sliding: one dark pill glides to the chosen tool */
+#tools .pill{position:absolute;left:0;top:5px;bottom:5px;border-radius:999px;background:var(--fg);transition:translate .25s var(--ease),width .25s var(--ease);pointer-events:none}
+#tools.still .pill{transition:none}
+#tools button{position:relative}
+#tools [data-t][aria-pressed=true]{background:transparent;border-color:transparent;color:var(--bg)}
+#tools [data-t][aria-pressed=false]:hover{background:#0000000a}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .cap{letter-spacing:.04em;font-size:12px;font-weight:500;color:var(--dim)}
@@ -70,7 +83,8 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
 <body>
 <div id="board"><canvas id="cv" aria-label="스케치 판"></canvas><div id="sel"></div></div>
 <div id="brand"><b>DEEPFIELD SKETCH</b><a href="map.html">← 맵으로</a></div>
-<div id="tools" role="toolbar" aria-label="스케치 도구">
+<div id="tools" class="still" role="toolbar" aria-label="스케치 도구">
+  <i class="pill" aria-hidden="true"></i>
   <button data-t="select" aria-pressed="false" title="눌러 고르고, 끌어서 옮기거나 손잡이로 크기 조절">선택<kbd>V</kbd></button>
   <button data-t="pen" aria-pressed="true" title="손으로 긋기 (보정 켜면 매끄럽게)">펜<kbd>P</kbd></button>
   <span class="gap"></span>
@@ -356,7 +370,11 @@ board.addEventListener('keydown', e => { if (e.target.closest('.tag') && (e.key 
 // ---------- toolbar ----------
 $('#tools').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; tool = b.dataset.t;
   document.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x === b)); board.classList.toggle('text', tool === 'text'); board.classList.toggle('select', tool === 'select'); board.classList.toggle('place', ['box', 'oval', 'arrow'].includes(tool));
-  if (tool !== 'select') { sel = null; showSel(); } });
+  if (tool !== 'select') { sel = null; showSel(); } movePill(); });
+function movePill(){ const b = $('#tools [data-t][aria-pressed=true]'), p = $('#tools .pill'); if (!b) return; p.style.width = b.offsetWidth + 'px'; p.style.translate = b.offsetLeft + 'px 0'; }
+movePill(); addEventListener('resize', () => { $('#tools').classList.add('still'); movePill(); });
+requestAnimationFrame(() => requestAnimationFrame(() => $('#tools').classList.remove('still')));   // place it first, glide after
+document.fonts?.ready.then(movePill);
 $('#wipe').onclick = () => { snap(); ops.length = 0; base = null; sel = null; sk.tags = sk.tags.filter(t => t.from); repaint(); };   // Ctrl+Z brings it back
 $('#undo').onclick = undo;
 let lock = false; $('#lock').onclick = () => { lock = !lock; $('#lock').setAttribute('aria-pressed', lock); };
@@ -402,7 +420,8 @@ board.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('tex
 board.addEventListener('drop', e => { const n = e.dataTransfer.getData('text/x-icon'); if (n) { e.preventDefault(); placeIcon(n, e.clientX, e.clientY); } });
 const FIX = { doodle: ['보정 · 낙서', '펜 선은 매끄럽게, 네모·원·화살표는 손으로 그린 느낌으로'], clean: ['보정 · 반듯', '펜 선은 매끄럽게, 네모·원·화살표는 반듯하게'], off: ['보정 끔', '펜 선을 그린 그대로'] };
 const showFix = () => { const b = $('#fix'); b.textContent = FIX[fix][0]; b.title = FIX[fix][1] + ' (누르면 바뀌어요)'; b.setAttribute('aria-pressed', fix !== 'off'); };
-$('#fix').onclick = () => { fix = sk.fix = { doodle: 'clean', clean: 'off', off: 'doodle' }[fix]; showFix(); save(); };
+$('#fix').onclick = () => { fix = sk.fix = { doodle: 'clean', clean: 'off', off: 'doodle' }[fix]; showFix(); save();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) $('#fix').animate([{ opacity: 0, filter: 'blur(2px)', scale: .9 }, { opacity: 1, filter: 'blur(0)', scale: 1 }], { duration: 250, easing: 'ease-in-out' }); };
 showFix();
 let owner = null, penSeen = false, taps = null; const downs = new Map();
 function cancelWork(){   // a second finger landed: drop what the first one started
