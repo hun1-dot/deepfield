@@ -783,8 +783,11 @@ function spreadFrags(n){
   fan.forEach((b, i) => { b._fa = 0; b._ay = 0; b._dx = DXT; b._dy = y0 + i * DYT; b.classList.add('fan'); b.classList.remove('flip');
     b.style.setProperty('--ang', '0rad'); b.style.setProperty('--c', n._c || PAL[(ks.length + i) % PAL.length]); });
   const byQ = {}; rest.forEach(b => (byQ[b._q] ||= []).push(b));
-  for (const q in byQ) { const qb = fan.find(x => x._k === 'ask' && x._w === q), bx0 = qb ? qb._dx : DXT, by0 = qb ? qb._dy : y0;
-    byQ[q].forEach((b, i) => { b._fa = 0; b._ay = 0; b._dx = bx0 + DXT; b._dy = by0 + i * DYT; b.classList.add('fan'); b.classList.remove('flip');
+  fan.forEach(b => { const sp = b.querySelector('span'); b._lw = sp ? sp.offsetWidth / tcam.z + 12 : 0; });
+  const qs = fan.filter(x => x._k === 'ask'), col = DXT + Math.max(DXT, ...qs.map(x => x._lw + 50)); let cur = -1e9;
+  for (const q in byQ) { const qb = qs.find(x => x._w === q), by0 = Math.max(qb ? qb._dy : y0, cur);
+    cur = by0 + byQ[q].length * DYT + DYT * .5;
+    byQ[q].forEach((b, i) => { b._fa = 0; b._ay = 0; b._dx = col; b._dy = by0 + i * DYT; b.classList.add('fan'); b.classList.remove('flip');
       b.style.setProperty('--ang', '0rad'); b.style.setProperty('--c', '#999'); }); }
   rest.length = 0;   // nothing left to push apart
   rest.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
@@ -1010,7 +1013,7 @@ function frame(t){
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
-    const from = on.map(f => { const o = f._q && on.find(x => x._k === 'ask' && x._w === f._q); return o ? [fn.x + o._dx, fn.y + o._dy + o._ay] : [fr.x, fr.y]; });
+    const from = on.map(f => { const o = f._q && on.find(x => x._k === 'ask' && x._w === f._q); return o ? [fn.x + o._dx + (o._lw || 0), fn.y + o._dy + o._ay] : [fr.x, fr.y]; });
     ctx.setLineDash([4 / cam.z, 4 / cam.z]);
     line(.35, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] !== fr.x || from[i][1] !== fr.y) return; const f = on[i]; ctx.moveTo(fr.x, fr.y);
       if (f._fa == null) { ctx.lineTo(x, y); return; } const mx = (fr.x + x) / 2; ctx.bezierCurveTo(mx, fr.y, mx, y, x, y); }));
