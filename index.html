@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1f1bff"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b0b0d"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>단어에서 아이디어 스케치까지</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
@@ -276,19 +276,19 @@ input{caret-color:var(--fg)}
 #s1 li .del{flex:none;width:auto;border:0;border-bottom:1px solid #00000014;border-radius:0;padding:0 10px;color:#9a9a94;font-size:16px;opacity:0;transition:opacity .15s}
 #s1 li:hover .del,#s1 li .del:focus-visible{opacity:1}#s1 li .del:hover{color:#d33;background:none}
 @media (hover:none){#s1 li .del{opacity:1}}
-#stage{--bg:#f4f4f6}#stage .node span::before{display:none}
-#stage .node span{background:#1f1bff;color:#fff;padding:3px 9px;text-shadow:none;font-weight:600}
-#stage .node.root span{padding:6px 13px;font-weight:800}
-#stage .node span{display:inline-block;rotate:var(--tilt,0deg);clip-path:polygon(0 0,calc(100% - var(--cut,8px)) 0,100% var(--cut,8px),100% 100%,0 100%)}
-#stage .node[data-cut="1"] span{clip-path:polygon(0 0,100% 0,100% 100%,var(--cut,8px) 100%,0 calc(100% - var(--cut,8px)))}
-#stage .node.sel span{outline:0;box-shadow:inset 0 0 0 2px #fff;background:#0d0acc}
-#stage .node.sel span{outline:2px solid #1f1bff;outline-offset:3px}
-#stage .node:hover span{background:#0d0acc}
-#stage .node span[data-m]:not([data-m=""])::after{color:#ffffffa8}
-#stage .frag span{color:#1f1bff;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
-#stage .frag.ask{border-color:#1f1bff80}#stage .frag.ask.open{border-color:#1f1bff}
-#stage .frag:hover{background:#1f1bff12}
-#stage .idea p{color:#1f1bff;background:#fff;border:1px solid #1f1bff;padding:2px 8px;text-shadow:none}
+#stage{--bg:#0b0b0d}#stage .node span::before{display:none}
+#stage .node span{color:#c9c9c4;padding:1px 3px;font-weight:500;text-shadow:0 0 3px #0b0b0d,0 0 6px #0b0b0d}
+#stage .node.root span{color:#fff;font-weight:800}
+#stage .node.sel span,#stage .node:hover span,#stage .node.onpath span{color:#fff}
+#stage .node.sel span{font-weight:700}
+#stage .node span[data-m]:not([data-m=""])::after{color:#77776f}
+#stage .node .lab,#stage .node.sel .lab{transform-origin:0 0;transform:rotate(var(--ang,0rad)) translate(calc(var(--d,4px) + 7px),-50%)}
+#stage .node.flip .lab{transform:rotate(var(--ang,0rad)) translate(calc(-100% - var(--d,4px) - 7px),-50%)}
+#stage .node.root .lab,#stage .node.sel .lab{transform:translate(calc(var(--d,4px) + 10px),-50%)}
+#stage .frag span{color:#e8e8e4;text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)}
+#stage .frag.ask{border-color:#ffffff40}#stage .frag.ask.open{border-color:#ffffffa0}
+#stage .frag:hover{background:#ffffff10}
+#stage .idea p{color:#fff;background:#16161a;border:1px solid #ffffff30;padding:2px 8px;text-shadow:none}
 .node span[data-m]:not([data-m=""])::after{content:attr(data-m);font:500 10px ui-monospace,Consolas,monospace;color:var(--dim);margin-left:6px;vertical-align:4px}
 .idea p{font-weight:600}
 #intro{position:fixed;inset:0;width:100%;height:100%;z-index:100;cursor:var(--hand)}
@@ -379,13 +379,13 @@ button:hover{background:#00000010;border-color:#00000055}
 #side .note{color:#4a4a46}
 #sel i,#sel .del{background:var(--bg)}
 /* ---------- one system: ink text, one blue for marks, fragments and actions ---------- */
-:root{--blue:#1f1bff}
+:root{--blue:#141414}
 #next,.nav.fwd,.drawnow,#timer[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 #next:hover,.nav.fwd:hover,.drawnow:hover{background:#0d0acc}
-#next:disabled{background:#1f1bff1f;color:#1f1bff99;border-color:transparent}
-#tray .chips button{background:#fff;color:var(--blue);border-color:#1f1bff55}
+#next:disabled{background:#0000000f;color:#00000059;border-color:transparent}
+#tray .chips button{background:#fff;color:var(--blue);border-color:#00000026}
 #tray .chips button:hover{border-color:var(--blue)}
-#topic{border-color:var(--blue)}#topic:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1f1bff1f}
+#topic{border-color:var(--blue)}#topic:focus{border-color:var(--blue);box-shadow:0 0 0 3px #0000000f}
 #in:focus{border-color:var(--blue)}
 #path span{color:var(--blue)}
 .node .pk,.node.picked .pk{color:var(--blue)}
@@ -393,6 +393,17 @@ button:hover{background:#00000010;border-color:#00000055}
 /* board rows: the name never breaks letter by letter; the meta drops under it when tight */
 #s1 ul{display:block}#s1 li{width:100%}#s1 li>button:first-child{width:auto;min-width:0;flex-wrap:wrap;column-gap:12px;row-gap:2px;align-items:baseline}
 #s1 li>button:first-child span{flex:1 1 8em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the map is a dark field */
+body.dark{--bg:#0b0b0d;--fg:#ececea;--dim:#8a8a86;--line:#ffffff22;--panel:#151517f0;color-scheme:dark;background:#0b0b0d}
+body.dark #in{background:#151517e6;color:#eee;border-color:#ffffff26}body.dark #in:focus{border-color:#ffffff80}
+body.dark #tray .chips button{background:#151517;color:#ddd;border-color:#ffffff26}
+body.dark #path{background:#151517f2;color:#ddd;border-color:#ffffff1f}body.dark #path span{color:#fff}
+body.dark button:hover{background:#ffffff10;border-color:#ffffff55}
+body.dark #next,body.dark .nav.fwd,body.dark #timer[aria-pressed=true]{background:#ececea;color:#0b0b0d;border-color:#ececea}
+body.dark #next:hover{background:#fff}body.dark #next:disabled{background:#ffffff14;color:#8a8a86;border-color:transparent}
+body.dark .node .pk,body.dark .node.picked .pk{color:#fff}
+body.dark #weave,body.dark #duo,body.dark #memo,body.dark #drawer{background:var(--panel);color:var(--fg);border-color:var(--line)}
+body.dark #weave input,body.dark #memo textarea,body.dark #duo input{background:#0b0b0d;color:#eee;border-color:#ffffff26}
 </style>
 </head>
 <body>
@@ -443,14 +454,25 @@ const pathOf = n => { const p = []; for (; n; n = byId(n.parent)) p.unshift(n); 
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); };
 
 // ---------- layout: depth goes right, siblings stack; keeps the map deep rather than wide ----------
+const PAL = ['#f5a524', '#a78bfa', '#22c3d6', '#ec4899', '#34c759', '#e5d34a', '#ef5a4f'];
 function layout(){
-  let slot = 0;
-  const place = (n, d) => { const c = kids(n.id); n.x = d * DX;
-    if (!c.length) n.y = slot++ * DY; else { c.forEach(k => place(k, d + 1)); n.y = (c[0].y + c[c.length - 1].y) / 2; } };
-  const rs = roots(); rs.forEach((r, i) => { if (i) slot += 1; place(r, 0); });   // a blank row between trunks
+  const R1 = 150, RS = 125, rs = roots(); let ox = 0;
+  const leaves = n => { const c = kids(n.id); return c.length ? c.reduce((t, k) => t + leaves(k), 0) : 1; };
+  const deep = n => { const c = kids(n.id); return c.length ? 1 + Math.max(...c.map(deep)) : 0; };
+  rs.forEach((r, ri) => {
+    const top = kids(r.id), N = Math.max(1, leaves(r) + .8 * top.length), D = deep(r), rad = d => d ? R1 + (d - 1) * RS : 0;
+    const sc = Math.max(1, N * 26 / (2 * Math.PI * Math.max(1, rad(D)))), ext = rad(D) * sc + 190;   // leaves never crowd their ring
+    if (ri) ox += ext; r.x = ox; r.y = 0; r._a = null; r._rr = 0; r._root = r.id; r._c = null; ox += ext;
+    let slot = 0;
+    const place = (n, d, col) => { const c = kids(n.id); n._c = col; n._root = r.id;
+      if (!c.length) n._a = (slot++ + .5) / N * 2 * Math.PI; else { c.forEach(k => place(k, d + 1, col)); n._a = (c[0]._a + c[c.length - 1]._a) / 2; }
+      n._rr = rad(d) * sc; n.x = r.x + Math.sin(n._a) * n._rr; n.y = r.y - Math.cos(n._a) * n._rr; };
+    top.forEach((k, i) => { place(k, 1, PAL[i % PAL.length]); slot += .8; });   // a little air between branches
+  });
   // hand-moved words keep their offset, and carry their branches with them
   const shift = (n, ax, ay) => { ax += n.ox || 0; ay += n.oy || 0; n.x += ax; n.y += ay; kids(n.id).forEach(k => shift(k, ax, ay)); }; rs.forEach(r => shift(r, 0, 0));
 }
+console.assert((() => { const a = 2 * Math.PI * .25; return Math.abs(Math.sin(a) - 1) < 1e-9; })(), 'quarter turn points right');
 console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }, { id: 'd' }] }; layout(); const ok = byId('a').y === DY / 2 && byId('c').x === DX && byId('d').y === 3 * DY && byId('d').x === 0; st = s; return ok; })(), 'layout self-check');
 
 let booted = false; setTimeout(() => booted = true, 0);
@@ -464,7 +486,9 @@ function render(){
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
       el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button><button class="wv" title="다른 단어와 엮기" aria-label="엮기">⤳</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
-    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', (n.parent ? 2 : 4) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px');
+    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', dotR(n) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px');
+    const th = n._a == null ? 0 : n._a - Math.PI / 2, left = Math.cos(th) < -1e-6; el.classList.toggle('flip', left);
+    el.style.setProperty('--ang', (left ? th + Math.PI : th) + 'rad');
     if (!el.style.getPropertyValue('--tilt')) { let h = 0; for (const c of String(n.id)) h = (h * 31 + c.charCodeAt(0)) | 0; h = Math.abs(h);
       el.style.setProperty('--tilt', ((h % 9) - 4) * .45 + 'deg'); el.style.setProperty('--cut', 5 + (h % 4) * 3 + 'px'); el.dataset.cut = h % 2; } r.el = el;
     const sp = el.querySelector('span'); if (sp) { sp.textContent = n.text; sp.dataset.m = kids(n.id).length ? weight(n) : ''; }   // no span while its name is being edited
@@ -841,8 +865,8 @@ function iconFor(info, term){
 // weight = words grown under it + ideas it is part of (counted twice: an idea is the point of all this)
 const weight = n => { let w = 0; const walk = id => kids(id).forEach(k => { w++; walk(k.id); }); walk(n.id);
   return w + 2 * st.ideas.filter(x => x.aId === n.id || x.bId === n.id || (!x.aId && (x.a === n.text || x.b === n.text))).length; };
-const dotR = n => { const w = weight(n); return n.parent ? 3 + Math.min(9, w * 1.3) : 9 + Math.min(9, w * .5); };
-const fontPx = n => { const w = weight(n); return n.parent ? 12.5 + Math.min(5, w * .8) : 21 + Math.min(9, w * .6); };
+const dotR = n => { const w = weight(n); return n.parent ? 3 + Math.min(4, w * .5) : 7; };
+const fontPx = n => { const w = weight(n); return n.parent ? 12 + Math.min(4, w * .5) : 24; };
 // an idea's two words: by id (new ideas), else by text, preferring gathered words
 const ends = x => { const find = (id, t) => byId(id) || st.nodes.find(n => n.text === t && st.picked.includes(n.id)) || st.nodes.find(n => n.text === t);
   const A = find(x.aId, x.a), B = find(x.bId, x.b); return A && B && A !== B ? [A, B] : null; };
@@ -942,19 +966,20 @@ function frame(t){
   for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
   $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = ov.on || ov.k > .01 ? '#fafaf8' : '#f4f4f6'; ctx.fillRect(0, 0, W, H);   // map is grey chart paper
+  ctx.fillStyle = ov.on || ov.k > .01 ? '#fafaf8' : '#0b0b0d'; ctx.fillRect(0, 0, W, H);   // map is grey chart paper
   if (ov.on || ov.k > .01) { drawOverview(); requestAnimationFrame(frame); return; }
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
   for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
   // network: a faint hairline between every pair, firmer along branches, firmest on the walked path
-  const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(31,27,255,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
+  const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(236,236,232,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
 
-  // tidy elbows (ordered) drawn as broken pieces (fragmented); the walked path is whole
-  for (const lit of [false, true]) { ctx.setLineDash(lit ? [] : [14 / cam.z, 7 / cam.z]); line(lit ? .9 : st.sel ? .15 : .45, lit ? 1.6 : 1, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
-    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { const mx = a.x + Math.max(24, (b.x - a.x) * .45); ctx.moveTo(a.x, a.y); ctx.lineTo(mx, a.y); ctx.lineTo(mx, b.y); ctx.lineTo(b.x, b.y); } } }); }
-  ctx.setLineDash([]);
+  // soft radial curves; the walked path is bright
+  for (const lit of [false, true]) line(lit ? .85 : st.sel ? .07 : .16, lit ? 1.4 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+    const a = rt.get(n.parent), b = rt.get(n.id), c = rt.get(n._root), p = byId(n.parent); if (!a || !b || !c || !p) continue;
+    const m = (p._rr + n._rr) / 2, pa = p._a == null ? n._a : p._a;
+    ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(c.x + Math.sin(pa) * m, c.y - Math.cos(pa) * m, c.x + Math.sin(n._a) * m, c.y - Math.cos(n._a) * m, b.x, b.y); } });
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
@@ -964,7 +989,7 @@ function frame(t){
     // a new fragment is spelled by its own letters flying in from around it
     on.forEach((f, i) => { if (f._born) return; f._born = 1; const ch = [...(f._w || '').replace(/\s/g, '')]; if (!ch.length || still) return;
       for (let j = 0; j < 9; j++) { const a = Math.random() * 7, r = 80 + Math.random() * 170; motes.push({ f, x: pts[i][0] + Math.cos(a) * r, y: pts[i][1] + Math.sin(a) * r, ch: ch[j % ch.length], t: 0 }); } });
-    ctx.font = `600 13px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#1f1bff';
+    ctx.font = `600 13px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#f2f2ee';
     for (let i = motes.length; i--;) { const m = motes[i], f = m.f; m.t += .022; if (m.t >= 1 || !f.classList.contains('on')) { motes.splice(i, 1); continue; }
       m.x += (fn.x + f._dx - m.x) * .1; m.y += (fn.y + f._dy + f._ay - m.y) * .1; ctx.globalAlpha = .6 * (1 - m.t); ctx.fillText(m.ch, m.x, m.y); }
     ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
@@ -976,12 +1001,12 @@ function frame(t){
     // once an idea is written, the panel steps aside so its line stays readable
     const made = weave.made && ideaEls.get(weave.made), mp = made && ideaPos(st.ideas.find(y => y.id === weave.made), true), q = mp || p;
     if (q) { w.style.left = q.x * cam.z + cam.x + (made ? made.querySelector('.lab2').offsetWidth + 34 : 0) + 'px'; w.style.top = q.y * cam.z + cam.y + 'px'; }
-    if (p) { ctx.strokeStyle = '#141414'; ctx.globalAlpha = .5; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
+    if (p) { ctx.strokeStyle = '#f2f2ee'; ctx.globalAlpha = .5; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
   for (const x of st.ideas) {
     const p = ideaPos(x, true), el = ideaEls.get(x.id); if (!p) continue;
     const dim = st.sel && !litPath.has(p.ai) && !litPath.has(p.bi);
     ctx.setLineDash([3 / cam.z, 4 / cam.z]); line(dim ? .12 : .5, .8, () => { ctx.moveTo(p.x, p.y); ctx.lineTo(p.a.x, p.a.y); ctx.moveTo(p.x, p.y); ctx.lineTo(p.b.x, p.b.y); }); ctx.setLineDash([]);
-    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1f1bff'; ctx.lineWidth = 1.5 / cam.z;
+    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#0b0b0d'; ctx.strokeStyle = '#f2f2ee'; ctx.lineWidth = 1.5 / cam.z;
     ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
     if (el) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.classList.toggle('dim', !!dim); }
   }
@@ -990,9 +1015,9 @@ function frame(t){
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
     const d = (n.parent ? 2.5 : 4) * (1 + .35 * r.h);
-    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#1f1bff'; const q4 = n.parent ? 3 : 5; ctx.fillRect(r.x - q4, r.y - q4, q4 * 2, q4 * 2);
+    ctx.globalAlpha = dim ? .25 : 1; ctx.fillStyle = n._c || '#f2f2ee'; ctx.beginPath(); ctx.arc(r.x, r.y, dotR(n) * (1 + .35 * r.h), 0, 7); ctx.fill();
     if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
-      ctx.strokeStyle = 'rgba(31,27,255,.7)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
       ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5 + k * 26, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
   }
@@ -1179,7 +1204,7 @@ const orb = (() => {
     R = Math.min(W * .46, H * .4); cx = W / 2; cy = H / 2; }
   function draw(){
     t += .016; rot += .0045 + energy * .02; energy *= .94; frames++;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#1f1bff'; c.font = `500 10px ${FAM}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#141414'; c.font = `500 10px ${FAM}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const tw = .5 + .55 * Math.sin(rot * .5), cr = Math.cos(tw), sr = Math.sin(tw);   // sways, never goes edge-on
     for (const p of P) {
       if (mode === 'orb') {
@@ -1322,6 +1347,7 @@ $('#timer').onclick = () => { const b = $('#timer');
 
 function go(s){
   if (s >= 2 && !st.nodes.length) s = 1;
+  document.body.classList.toggle('dark', s === 2);
   const chips = () => [...$('#tray').querySelectorAll('.chips button')], cardEls = () => [...$('#cards').querySelectorAll('button')];
   const flyBack = step === 3 && s === 2 ? cardEls().map(spot) : null, flyOut = step === 2 && s === 3 ? chips().map(spot) : null;
   const from = step; step = s; history.replaceState(null, '', '#' + s);
@@ -1373,7 +1399,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.ser
     setTimeout(() => orb.stir(), 300); };
   addEventListener('pointerdown', end, { once: true }); addEventListener('keydown', end, { once: true });
   (function f(now){ if (done) return; const t = (now - t0) / 1000, sp = .006 + Math.min(1, t / 1.8) ** 2 * .045, calm = Math.max(0, Math.min(1, (t - 1.7) / .6));
-    c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#1f1bff'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#0b0b0d'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
     for (const p of P) { p.z -= sp * (1 - calm * .85); if (p.z <= .03) { p.z = 1; p.x = Math.random() - .5; p.y = Math.random() - .5; p.w = pick(words); }
       const k = 1 / p.z, sz = 7 * k; if (sz > 160) continue;
       c.globalAlpha = Math.min(1, (1 - p.z) * 1.8) * (1 - calm * .75); c.font = `800 ${sz}px ${FAM}`; c.fillText(p.w, W / 2 + p.x * W * .5 * k, H / 2 + p.y * H * .5 * k); }
