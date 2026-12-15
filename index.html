@@ -2,10 +2,57 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Deepfield</title>
+<title>Deepfield — 단어 하나에서 아이디어까지</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="0;url=map.html">
-<script>location.replace('map.html' + location.search + location.hash)</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#fff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%;background:var(--bg);color:var(--fg);font:15px/1.6 Pretendard,"Malgun Gothic",system-ui,sans-serif}
+a{color:inherit}
+@keyframes reveal{from{opacity:0;translate:0 12px;filter:blur(3px)}}
+main{min-height:100vh;display:flex;flex-direction:column;justify-content:center;max-width:760px;margin:auto;padding:48px 28px}
+main>*{animation:reveal .6s var(--ease) backwards}
+main>:nth-child(2){animation-delay:.08s}main>:nth-child(3){animation-delay:.16s}main>:nth-child(4){animation-delay:.24s}main>:nth-child(5){animation-delay:.32s}
+.brand{font-size:13px;font-weight:700;letter-spacing:.32em;margin-bottom:40px}
+h1{font-size:clamp(34px,7vw,56px);line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.sub{color:#55554f;font-size:17px;margin:18px 0 36px;max-width:520px}
+.go{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:12px 22px;font-weight:600;transition:scale .15s var(--ease),background .15s}
+.btn:hover{background:#0000000a}.btn:active{scale:.97}
+.btn.main{background:var(--fg);color:var(--bg);border-color:var(--fg)}.btn.main:hover{background:#333}
+.btn small{font-weight:400;opacity:.65;margin-left:6px}
+ol{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:64px;counter-reset:s}
+li{border-top:1px solid var(--fg);padding-top:12px;counter-increment:s}
+li::before{content:"0" counter(s);font-size:12px;color:var(--dim);letter-spacing:.1em}
+li b{display:block;font-size:16px;margin:2px 0 4px}
+li span{color:#55554f;font-size:13.5px}
+@media (max-width:600px){ol{grid-template-columns:1fr;gap:18px;margin-top:44px}.brand{margin-bottom:28px}.sub{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
-<body><a href="map.html">Deepfield 맵으로 가기</a></body>
+<body>
+<main>
+  <div class="brand">DEEPFIELD</div>
+  <h1>단어 하나에서<br>아이디어까지</h1>
+  <p class="sub">가운데에 단어를 하나 놓고, 떠오르는 것을 가지로 뻗어 보세요. 마음에 걸리는 단어를 담아 스케치로 옮기면 아이디어가 돼요.</p>
+  <div class="go">
+    <a class="btn main" id="start" href="map.html">시작하기</a>
+    <a class="btn" href="guide.html">사용법 보기</a>
+  </div>
+  <ol>
+    <li><b>뻗기</b><span>맵에서 단어마다 가지를 3개까지만. 주변에 떠다니는 단어와 질문을 눌러 바로 붙일 수 있어요.</span></li>
+    <li><b>담기</b><span>마음에 드는 단어의 ＋를 눌러 담아요. 두 개를 담으면 합치거나 비교해 볼 수 있어요.</span></li>
+    <li><b>그리기</b><span>담은 단어를 스케치로 가져가 선·도형·아이콘으로 아이디어를 그려요.</span></li>
+  </ol>
+</main>
+<script>
+// returning visitor: the main button says what they'll come back to
+try {
+  const m = JSON.parse(localStorage.getItem('deepfield.map.v1') || 'null');
+  const root = m?.nodes?.find(n => !n.parent);
+  if (root) { const a = document.getElementById('start'); a.textContent = '이어서 하기'; const s = document.createElement('small'); s.textContent = `'${root.text}' · 단어 ${m.nodes.length}개`; a.append(s); }
+} catch (e) {}
+</script>
+</body>
 </html>

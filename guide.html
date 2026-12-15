@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Deepfield 사용법</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#fff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--fg);font:15px/1.65 Pretendard,"Malgun Gothic",system-ui,sans-serif}
+a{color:inherit}
+@keyframes reveal{from{opacity:0;translate:0 12px;filter:blur(3px)}}
+header{position:sticky;top:0;z-index:2;background:#fffffff0;backdrop-filter:blur(8px);border-bottom:1px solid #0000000d}
+header div{max-width:760px;margin:auto;padding:14px 28px;display:flex;gap:18px;align-items:center}
+header b{font-size:13px;letter-spacing:.32em;margin-right:auto}
+header b a{text-decoration:none}
+header nav{display:flex;gap:14px;font-size:13px}header nav a{color:var(--dim);text-decoration:none}header nav a:hover{color:var(--fg)}
+main{max-width:760px;margin:auto;padding:40px 28px 80px}
+h1{font-size:34px;font-weight:800;letter-spacing:-.02em;animation:reveal .6s var(--ease) backwards}
+.lead{color:#55554f;margin:10px 0 8px;animation:reveal .6s .08s var(--ease) backwards}
+section{margin-top:52px;scroll-margin-top:70px}
+h2{font-size:20px;font-weight:800;padding-bottom:8px;border-bottom:1px solid var(--fg);margin-bottom:6px}
+dl{display:grid;grid-template-columns:150px 1fr;gap:0 18px}
+dt,dd{padding:11px 0;border-bottom:1px solid #0000000f}
+dt{font-weight:700}
+dd{color:#3a3a38}
+kbd{font:12px Pretendard,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;background:#fafaf8}
+.tip{margin-top:14px;font-size:13.5px;color:var(--dim)}
+.end{margin-top:56px;display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-block;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:11px 20px;font-weight:600;transition:scale .15s var(--ease),background .15s}
+.btn:hover{background:#0000000a}.btn:active{scale:.97}
+.btn.main{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+@media (max-width:600px){header nav a.opt{display:none}dl{grid-template-columns:1fr}dt{padding-bottom:0;border:0}dd{padding-top:2px}h1{font-size:28px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div><b><a href="index.html">DEEPFIELD</a></b><nav><a class="opt" href="#map">맵</a><a class="opt" href="#sketch">스케치</a><a href="#touch">아이패드·폰</a><a href="map.html">시작하기 →</a></nav></div></header>
+<main>
+  <h1>사용법</h1>
+  <p class="lead">맵에서 단어를 넓게 뻗고, 걸리는 단어를 담아, 스케치에서 아이디어로 그려요. 만든 것은 지금 쓰는 기기의 브라우저에만 저장돼요.</p>
+
+  <section id="map">
+    <h2>1 · 맵</h2>
+    <dl>
+      <dt>가운데 단어</dt><dd>아래 입력칸에 단어를 쓰고 <kbd>Enter</kbd>. 맵의 중심이 돼요.</dd>
+      <dt>가지 뻗기</dt><dd>단어를 눌러 고른 뒤 입력칸에 쓰면 그 아래에 가지가 붙어요. 한 단어에 <b>3개까지</b>만 — 더 붙이고 싶으면 하나를 버리거나 한 칸 더 들어가세요.</dd>
+      <dt>떠다니는 단어</dt><dd>단어를 고르면 주변에 관련 단어와 질문이 떠요. 단어를 누르면 바로 가지로 붙고, 질문을 누르면 다음에 쓸 가지의 관점이 돼요.</dd>
+      <dt>관점</dt><dd>입력칸 위의 <b>누가 · 어디서 · 언제 …</b>를 고르면 다음 가지 하나에 그 관점이 붙어요.</dd>
+      <dt>담기 ＋</dt><dd>단어 옆 ＋ (또는 <kbd>Shift</kbd>+클릭)로 담아요. 담은 단어는 왼쪽 위에 모여요.</dd>
+      <dt>합치기·비교</dt><dd>서로 다른 줄기에서 두 개를 담으면 <b>두 개 합치기·비교</b>가 열려요. 둘을 섞은 아이디어를 적어 두세요.</dd>
+      <dt>메모</dt><dd>단어를 고르면 메모칸이 나와요. 떠오른 생각을 그냥 적어두세요.</dd>
+      <dt>이름 바꾸기·버리기</dt><dd>단어를 더블클릭하면 이름을 고쳐요. ×를 누르면 버려요.</dd>
+      <dt>오른쪽 위 ＋</dt><dd>정렬(제자리로), 글로 복사(목록으로 복사), 새로 시작.</dd>
+      <dt>화면 움직이기</dt><dd>빈 곳을 끌면 이동, 휠로 확대·축소. <kbd>Esc</kbd>로 선택 해제.</dd>
+    </dl>
+    <p class="tip">팁: 처음엔 좋은 단어보다 많은 단어. 고르는 건 나중에 담기로 해요.</p>
+  </section>
+
+  <section id="sketch">
+    <h2>2 · 스케치</h2>
+    <dl>
+      <dt>가져오기</dt><dd>담은 단어 목록의 <b>스케치로 →</b>를 누르면 담은 단어가 판 위에 올라가요.</dd>
+      <dt>도구</dt><dd>선택 <kbd>V</kbd> · 펜 <kbd>P</kbd> · 네모 <kbd>R</kbd> · 원 <kbd>O</kbd> · 화살표 <kbd>A</kbd> · 글 <kbd>T</kbd> · 아이콘 <kbd>I</kbd> · 지우개 <kbd>E</kbd></dd>
+      <dt>화살표</dt><dd>도형이나 단어에서 시작하거나 끝나면 붙어서 같이 따라와요.</dd>
+      <dt>아이콘</dt><dd>담은 단어에 맞는 아이콘이 나와요. 끌어다 판에 놓으세요. 검색도 돼요.</dd>
+      <dt>보정 · 낙서</dt><dd>켜면 펜 선은 매끄럽게, 도형은 손으로 그린 느낌으로.</dd>
+      <dt>선택</dt><dd>눌러 고르고 끌어서 옮기기, 손잡이로 크기 조절. <kbd>Shift</kbd>는 비율 고정, <kbd>Delete</kbd>는 지우기.</dd>
+      <dt>되돌리기</dt><dd><kbd>Ctrl</kbd>+<kbd>Z</kbd> · 다시 하기 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></dd>
+      <dt>저장</dt><dd><b>이미지로 저장</b>으로 PNG를 받아요.</dd>
+    </dl>
+  </section>
+
+  <section id="touch">
+    <h2>3 · 아이패드 · 휴대폰</h2>
+    <dl>
+      <dt>확대·이동</dt><dd>맵에서 두 손가락으로 벌리고 오므리기, 한 손가락으로 끌어서 이동.</dd>
+      <dt>이름 바꾸기</dt><dd>고른 단어를 한 번 더 탭.</dd>
+      <dt>애플 펜슬</dt><dd>펜슬로 한 번 그리면 그 뒤로는 손바닥·손가락이 닿아도 그려지지 않아요.</dd>
+      <dt>되돌리기</dt><dd>두 손가락 탭 = 되돌리기, 세 손가락 탭 = 다시 하기.</dd>
+      <dt>비율 고정 · 삭제</dt><dd>Shift·Delete 대신 위의 <b>비율 고정</b> 버튼과 선택 상자 위 <b>삭제</b> 버튼을 써요.</dd>
+    </dl>
+  </section>
+
+  <div class="end"><a class="btn main" href="map.html">맵에서 시작하기</a><a class="btn" href="index.html">처음으로</a></div>
+</main>
+</body>
+</html>
