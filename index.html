@@ -237,7 +237,7 @@ input{caret-color:var(--fg)}
 #s1 p.sub{color:#8d8d87}
 #topic{background:transparent;color:#f2f2ee;border-color:#f2f2ee66;caret-color:#f2f2ee;transition:border-color .3s}
 #topic:focus{border-color:#f2f2ee}
-#topic::placeholder{color:#5c5c58}
+#topic::placeholder{color:#8d8d87}
 #s1 h2{color:#8d8d87}
 #s1 li button{color:#d8d8d3;border-bottom-color:#ffffff14}
 #s1 li button:hover{background:#ffffff0a}
@@ -327,9 +327,7 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
 <div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
 <div id="toast" role="status"></div>
 <section id="s1" class="screen" aria-label="1 주제"><div class="wrap"><canvas id="orb" aria-hidden="true"></canvas>
-  <h1 id="t1" aria-label="오늘 뭐 생각해 볼까요?">오늘 뭐 생각해 볼까요?</h1>
-  <p class="sub">단어 하나면 돼요. 물건, 장소, 불편한 순간 뭐든.</p>
-  <input id="topic" autocomplete="off" placeholder="예: 가로등" aria-label="주제 단어">
+  <input id="topic" autocomplete="off" placeholder="오늘 뭐 생각해 볼까요?" aria-label="오늘 뭐 생각해 볼까요? 단어 하나면 돼요">
   <div id="boards"></div>
 </div></section>
 <section id="s3" class="screen" aria-label="3 합치기"><div class="wrap">
@@ -839,6 +837,9 @@ function pulse(el, s = 1.03){ if (still || !el) return; el.animate([{ scale: 1 }
 let camAnim = null;   // the map's zoom between steps; cancelled before the next so a held end frame never sticks
 function zoomStage(from, to, blurFrom, blurTo, ms = 1000){ if (still) return; camAnim?.cancel();
   camAnim = $('#stage').animate([{ scale: from, filter: `blur(${blurFrom}px)`, opacity: blurFrom ? .4 : 1 }, { scale: to, filter: `blur(${blurTo}px)`, opacity: blurTo ? .4 : 1 }], { duration: ms, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }); }
+function askIn(text, ms = 55){ const t = $('#topic'); clearInterval(t._ti);
+  if (still) { t.placeholder = text; return; }
+  let i = 0; t.placeholder = ''; t._ti = setInterval(() => { t.placeholder = text.slice(0, ++i); if (i >= text.length) clearInterval(t._ti); }, ms); }
 function typeIn(el, text, ms = 55){
   clearInterval(el._ti); el.classList.add('typed');
   if (still) { el.textContent = text; el.classList.remove('typed'); return; }
@@ -903,7 +904,7 @@ const orb = (() => {
   for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;   // Fibonacci sphere
     P.push({ ux: Math.cos(a) * r, uy: y, uz: Math.sin(a) * r, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, k: .05 + Math.random() * .08, al: .5, sz: 1.4 }); }
   function size(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
-    R = innerWidth < 600 ? 66 : 96; cx = W / 2; cy = Math.max(R + 20, $('#t1').offsetTop - R - 44); }
+    R = innerWidth < 600 ? 66 : 96; cx = W / 2; cy = Math.max(R + 20, $('#topic').offsetTop - R - 60); }
   function draw(){
     t += .016; rot += .0045 + energy * .02; energy *= .94; frames++;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#f2f2ee';
@@ -1052,7 +1053,7 @@ function go(s){
   else if (s === 2) { camAnim?.cancel(); camAnim = null; }
   $('#go3').style.display = $('#out').style.display = s === 2 ? '' : 'none';
   $('#hint').textContent = HINTS[s];
-  if (s === 1) { renderBoards(); typeIn($('#t1'), '오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); orb.start(); }
+  if (s === 1) { renderBoards(); askIn('오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); orb.start(); }
   else setTimeout(() => step !== 1 && orb.stop(), 1100);   // let it fade out with the screen
   if (s === 2) $('#in').focus();
   if (s === 3) { deselect(); renderS3(); }
