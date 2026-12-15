@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1f1bff"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>단어에서 아이디어 스케치까지</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
@@ -1357,6 +1358,7 @@ save();
 // first paint lands on the right screen at once — no fade that lets the map show through
 document.documentElement.classList.add('boot'); requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('boot')));
 go(+location.hash.slice(1) || (st.nodes.length ? 2 : 1));
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});   // installable + opens offline
 // entry: a field of words rushes past in deep blue, then the blue closes into the centre and the page is there
 (() => {
   if (still || sessionStorage.getItem('df.intro')) return; sessionStorage.setItem('df.intro', 1);
