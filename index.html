@@ -233,28 +233,28 @@ input{caret-color:var(--fg)}
 #s1.burst .wrap > :not(#orb){opacity:0;pointer-events:none}
 @media (max-width:600px){#s1 .wrap{padding-top:max(16vh,220px)}}
 /* step 1 is the dark room: white dots, white words */
-#s1{background:#0c0c0b;color:#f2f2ee;color-scheme:dark}
-#s1 p.sub{color:#8d8d87}
-#topic{background:transparent;color:#f2f2ee;border-color:#f2f2ee66;caret-color:#f2f2ee;transition:border-color .3s}
-#topic:focus{border-color:#f2f2ee}
-#topic::placeholder{color:#8d8d87}
-#s1 h2{color:#8d8d87}
-#s1 li button{color:#d8d8d3;border-bottom-color:#ffffff14}
-#s1 li button:hover{background:#ffffff0a}
-#s1 li small{color:#77776f}
-#s1 li.cur button{color:#fff}
+#s1{background:#fafaf8;color:#141414;color-scheme:light}
+#s1 p.sub{color:#85857f}
+#topic{background:transparent;color:#141414;border-color:#14141466;caret-color:#141414;transition:border-color .3s}
+#topic:focus{border-color:#141414}
+#topic::placeholder{color:#85857f}
+#s1 h2{color:#85857f}
+#s1 li button{color:#2c2c2a;border-bottom-color:#00000014}
+#s1 li button:hover{background:#0000000a}
+#s1 li small{color:#9a9a94}
+#s1 li.cur button{color:#000}
 /* the walked path as a card, top left */
 #path{left:24px;top:64px;transform:none;max-width:240px;display:block;white-space:normal;overflow:visible;background:#fffffff2;border:1px solid var(--line);border-radius:14px;padding:6px 14px;z-index:4}
 #path:has(#trail:empty){display:none}
 #trail p{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-top:1px solid #0000000d}
 #trail p:first-child{border:0}
 #trail small{flex:none;width:24px;font-size:10.5px;color:var(--dim);letter-spacing:.02em}
-#trail span{font-size:14px;font-weight:500;color:#55554f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#trail span{font-size:14px;font-weight:500;color:#b9b9b3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #trail p:last-child span{font-weight:800;color:var(--fg)}
 #trail p.new{animation:reveal .4s var(--ease)}
 /* what the current word is, from Wikipedia, under the trail */
 #wiki:not(:empty){border-top:1px solid #0000000d;padding:8px 0 6px;animation:reveal .4s var(--ease)}
-#wiki p{font-size:12px;line-height:1.5;color:#55554f;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#wiki p{font-size:12px;line-height:1.5;color:#b9b9b3;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 #wiki a{display:inline-block;margin-top:4px;font-size:11px;color:var(--dim);text-decoration:none}#wiki a:hover{color:var(--fg)}
 @media (max-width:600px){#wiki p{-webkit-line-clamp:2}}
 @media (max-width:900px){#path{display:block;left:12px;top:92px;max-width:180px;padding:4px 10px}#trail span{font-size:13px}}
@@ -269,8 +269,11 @@ input{caret-color:var(--fg)}
 #s4i h2 small{display:block;font-size:12px;font-weight:500;color:var(--dim);margin-bottom:4px;letter-spacing:0}
 @media (max-width:600px){#s4i h2{top:74px;font-size:16px}}
 .drawnow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:13px 16px;border-radius:12px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;font-size:15px;animation:rise .35s var(--ease)}
-.drawnow:hover{background:#d8d8d3}.drawnow[hidden]{display:none}
+.drawnow:hover{background:#2c2c2a}.drawnow[hidden]{display:none}
 .boot .screen{transition:none!important}
+.frag.on:not(.wait) span{animation:gather .8s cubic-bezier(.2,.8,.2,1) both}
+@keyframes gather{from{opacity:0;letter-spacing:.7em;filter:blur(3px)}}
+#ovstats span{color:#4a4a46}
 .node span{font-size:var(--fs,15px)}.node.root span{font-size:var(--fs,24px)}
 #world,#path,#tray,#in,#lenses,#out,#hint{transition:opacity .5s}
 body.ov #world,body.ov #path,body.ov #tray,body.ov #in,body.ov #lenses,body.ov #hint{opacity:0;pointer-events:none}
@@ -278,34 +281,34 @@ body.ov #stage{cursor:var(--hand)}
 #ovstats{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);z-index:6;text-align:center;opacity:0;pointer-events:none;transition:opacity .6s .3s,translate .6s .3s;translate:0 12px}
 body.ov #ovstats{opacity:1;pointer-events:auto;translate:0 0}
 #ovstats b{display:block;font-size:34px;font-weight:800;letter-spacing:-.02em}
-#ovstats span{display:block;margin-top:6px;font-size:15px;color:#c8c8c2;letter-spacing:.02em}
+#ovstats span{display:block;margin-top:6px;font-size:15px;color:#4a4a46;letter-spacing:.02em}
 #ovstats small{display:block;margin-top:14px;font-size:11.5px;color:var(--dim)}
 body.ov #ovbtn{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 @media (max-width:600px){#ovstats b{font-size:24px}#ovstats{bottom:150px}}
-.frag.ask{border:1px dashed #ffffff40;border-radius:999px;padding:4px 12px}
+.frag.ask{border:1px dashed #00000040;border-radius:999px;padding:4px 12px}
 .frag.ask span::after{content:" ＋";color:var(--dim);font-weight:400}
-.frag.ask.open{border-style:solid;border-color:#ffffff70}.frag.ask.open span::after{content:""}
+.frag.ask.open{border-style:solid;border-color:#00000070}.frag.ask.open span::after{content:""}
 .frag.ans span{color:var(--fg);font-size:14px;font-weight:600}
 .frag.own span{color:var(--dim);font-size:12px;text-decoration:underline dotted;text-underline-offset:3px}
 .node .wv{position:absolute;left:100%;margin-left:20px;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
 .node:hover .wv,.node.sel .wv{opacity:1}.node .wv:hover,.node .x:hover{color:var(--fg)}
 .touch .node .wv{font-size:21px;padding:6px 10px;margin-left:34px}
-.weaving .node span{outline:1px dashed #ffffff38;outline-offset:2px;border-radius:6px}
+.weaving .node span{outline:1px dashed #00000038;outline-offset:2px;border-radius:6px}
 #weave{position:fixed;left:-999px;z-index:4;translate:-14px -50%;width:280px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;opacity:0;pointer-events:none;scale:.96;transform-origin:left center;transition:opacity .25s,scale .25s}
 #weave.on{opacity:1;pointer-events:auto;scale:1}
-#weave>small{font-size:11.5px;color:var(--dim)}#weave .q{font-size:13px;margin:4px 0 8px;color:#c8c8c2}
+#weave>small{font-size:11.5px;color:var(--dim)}#weave .q{font-size:13px;margin:4px 0 8px;color:#4a4a46}
 #weave input{width:100%;font:inherit;font-size:14px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 #weave .go{margin-top:8px;width:100%;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600;display:flex;justify-content:space-between;align-items:center}
 #weave .go small{opacity:.6;font-size:11px}#weave .go[hidden]{display:none}
 @media (max-width:600px){#weave{width:min(260px,calc(100vw - 40px))}}
 #aikey{position:fixed;right:20px;bottom:18px;font-size:12px;padding:6px 12px;color:var(--dim);background:none}
 .nav{position:fixed;top:14px;z-index:6;padding:8px 14px}.nav.back{left:24px}.nav.fwd{right:24px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
-.nav.fwd:hover{background:#d8d8d3}.nav[hidden]{display:none}
+.nav.fwd:hover{background:#2c2c2a}.nav[hidden]{display:none}
 @media (max-width:600px){.nav{top:10px}.nav.back{left:12px}.nav.fwd{right:12px}}
 /* ideas on the map: a hollow ring, its line of text, and its sketch once drawn */
 .idea{position:absolute;width:0;height:0}
 .idea .lab2{position:absolute;left:12px;top:0;transform:translateY(-50%);display:flex;flex-direction:column;align-items:flex-start;gap:5px;cursor:var(--hand);padding:3px 6px;border-radius:8px;transition:background .2s}
-.idea .lab2:hover{background:#ffffff10}
+.idea .lab2:hover{background:#00000010}
 .idea p{font-size:12.5px;font-weight:700;max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 3px var(--bg),0 0 6px var(--bg)}
 .idea img{width:92px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)}
 .idea{transition:opacity .4s}.idea.dim{opacity:.3}
@@ -319,40 +322,40 @@ button,a,.node,.frag,#cards button,#ideas button{cursor:var(--hand)}
 #next:disabled{cursor:var(--cur)}
 
 /* ---------- dark everywhere: white dots and words on near-black ---------- */
-:root{--bg:#0c0c0b;--fg:#f2f2ee;--dim:#8d8d87;--line:#ffffff24;--panel:#171715f0;color-scheme:dark}
+:root{--bg:#fafaf8;--fg:#141414;--dim:#85857f;--line:#00000024;--panel:#fffffff0;color-scheme:light}
 input,textarea{color:var(--fg)}
-button:hover{background:#ffffff10;border-color:#ffffff55}
-.pill{background:#2e2e2b;box-shadow:0 1px 2px #0000004d}
+button:hover{background:#00000010;border-color:#00000055}
+.pill{background:#ffffff;box-shadow:0 1px 2px #0000004d}
 .screen,#s4i{background:var(--bg)}
 /* map */
 .node span{text-shadow:0 0 2px var(--bg),0 0 4px var(--bg)}
-.node span::before{background:radial-gradient(closest-side,rgba(12,12,11,.8) 35%,rgba(12,12,11,0))}
+.node span::before{background:radial-gradient(closest-side,rgba(250,250,248,.8) 35%,rgba(250,250,248,0))}
 .node input{background:var(--bg)}
-.frag:hover{background:#ffffff10}
-.frag span{text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg);color:#a9a9a3}
+.frag:hover{background:#00000010}
+.frag span{text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 0 6px var(--bg);color:#5f5f5a}
 .frag.gen span{color:var(--fg)}
-.frag.wait::after{border-color:#6c6c66}
-#in{background:#161614d8}#in:focus{border-color:#ffffff66}
-#tray .chips button{background:#1b1b19}
-#next:hover{background:#d8d8d3}
-#next:disabled{background:#ffffff14}
-#path{background:#141413f2}
-#trail p,#wiki:not(:empty){border-top-color:#ffffff12}
-#trail span,#wiki p{color:#a9a9a3}
+.frag.wait::after{border-color:#b0b0aa}
+#in{background:#ffffffd8}#in:focus{border-color:#00000066}
+#tray .chips button{background:#f0f0ed}
+#next:hover{background:#2c2c2a}
+#next:disabled{background:#00000014}
+#path{background:#fffffff2}
+#trail p,#wiki:not(:empty){border-top-color:#00000012}
+#trail span,#wiki p{color:#5f5f5a}
 /* cards */
-#cards button{background:#1b1b19}
+#cards button{background:#f0f0ed}
 #cards button[aria-pressed=true]{background:var(--bg)}
 #cards button[aria-pressed=true]::after{color:var(--bg)}
-#mix{background:#151513}
-#mix .asks button{color:#c8c8c2}
+#mix{background:#f2f2ef}
+#mix .asks button{color:#4a4a46}
 #mix input{background:var(--bg)}
-#ideas li{border-bottom-color:#ffffff12}
-#ideas .star{color:#55554f}
+#ideas li{border-bottom-color:#00000012}
+#ideas .star{color:#b9b9b3}
 /* sketch */
-#tools{background:#191917f2;border-color:#ffffff12}
-#tools [data-t][aria-pressed=false]:hover{background:#ffffff10}
-.tag{background:#0c0c0bcc}
-#side .note{color:#c8c8c2}
+#tools{background:#fffffff2;border-color:#00000012}
+#tools [data-t][aria-pressed=false]:hover{background:#00000010}
+.tag{background:#fafaf8cc}
+#side .note{color:#4a4a46}
 #sel i,#sel .del{background:var(--bg)}
 </style>
 </head>
@@ -722,13 +725,24 @@ async function showCard(n){
 
 // ---------- particle clouds: each word is a cloud shaped by its Wikipedia image, or by the word itself ----------
 const cv = $('#cv'), ctx = cv.getContext('2d'); let W, H, DPR;
-const TILE = 1400, DUST = [.12, .3, .55].map((f, l) => ({ f, pts: Array.from({ length: 90 - l * 20 }, () => [Math.random() * TILE, Math.random() * TILE, .5 + Math.random() * (.5 + l * .5), Math.random() * 7]) }));
-function drawDust(ox, oy){   // screen space; ox/oy shift each layer by its own depth
-  for (const { f, pts } of DUST) { for (const [x, y, r, ph] of pts) {
-    const sx = (((x + ox * f) % TILE) + TILE) % TILE, sy = (((y + oy * f) % TILE) + TILE) % TILE;
-    ctx.globalAlpha = .1 + f * .4;
-    for (let tx = sx - TILE; tx < W; tx += TILE) for (let ty = sy - TILE; ty < H; ty += TILE) if (tx > -4 && ty > -4) { ctx.fillStyle = '#f2f2ee'; ctx.fillRect(tx, ty, r, r); } } }
-  ctx.globalAlpha = 1; }
+const FAM = 'Pretendard,"Malgun Gothic",system-ui,sans-serif';
+const GLYPHS = [...'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ생각말글씨앗뿌리가지잎열매물빛길문손눈귀숨결'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const sylls = () => { const g = [...new Set(st.nodes.flatMap(n => [...n.text.replace(/[^가-힣]/g, '')]))]; return g.length > 5 ? g : GLYPHS; };
+const ptr = { x: -999, y: -999 };
+addEventListener('pointermove', e => { ptr.x = e.clientX; ptr.y = e.clientY; }, { passive: true });
+document.addEventListener('pointerleave', () => { ptr.x = ptr.y = -999; });
+const TILE = 1400, DUST = [.12, .3, .55].map((f, l) => ({ f, sz: 10 + l * 3, pts: Array.from({ length: 44 - l * 10 }, () => [Math.random() * TILE, Math.random() * TILE, '']) }));
+let dustN = -1;
+function drawDust(ox, oy){   // screen space; each layer drifts by its own depth
+  if (dustN !== st.nodes.length) { dustN = st.nodes.length; const g = sylls(); DUST.forEach(L => L.pts.forEach(p => p[2] = pick(g))); }
+  const md = v => ((v % TILE) + TILE) % TILE; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const { f, sz, pts } of DUST) { ctx.font = `500 ${sz}px ${FAM}`; ctx.fillStyle = `rgba(20,20,20,${.08 + f * .25})`;
+    for (const [x, y, ch] of pts) { const sx = md(x + ox * f), sy = md(y + oy * f);
+      for (let tx = sx - TILE; tx < W + 20; tx += TILE) for (let ty = sy - TILE; ty < H + 20; ty += TILE) { if (tx < -20 || ty < -20) continue;
+        const dx = tx - ptr.x, dy = ty - ptr.y, d = Math.hypot(dx, dy) || 1, k = d < 130 ? (1 - d / 130) * 34 * (.4 + f) : 0;
+        ctx.fillText(ch, tx + dx / d * k, ty + dy / d * k); } } }
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; }
 function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
 addEventListener('resize', resize); resize();
 const PER = 240, rt = new Map();
@@ -834,10 +848,13 @@ function ensureRt(n, origin){
 }
 
 let time = 0;
-const ov = { on: false, k: 0, a: 0 };
+const ov = { on: false, k: 0, a: 0, cloud: [] }, motes = [];
 function ovOpen(){ if (!st.nodes.length) return; if (weave.from) weaveEnd(); deselect(); ov.on = true; document.body.classList.add('ov');
   const roots = st.nodes.filter(n => !n.parent);
   $('#ovstats b').textContent = roots.map(n => n.text).join(' · ');
+  const g = sylls(); ov.cloud = st.nodes.flatMap(n => { const w = weight(n), own = [...n.text.replace(/\s/g, '')], R = (n.parent ? 34 : 80) + w * 9;
+    return Array.from({ length: Math.min(80, n.parent ? 6 + w * 4 : 26 + w * 2) }, () => { const u = Math.random() * 2 - 1, t = Math.random() * 7, q = Math.sqrt(1 - u * u), r = R * (.55 + .45 * Math.random());
+      return { id: n.id, ox: q * Math.cos(t) * r, oy: u * r, oz: q * Math.sin(t) * r, ch: Math.random() < .6 ? pick(own) : pick(g) }; }); });
   $('#ovstats span').textContent = `단어 ${st.nodes.length} · 줄기 ${roots.length} · 아이디어 ${st.ideas.length}`; }
 function ovClose(){ ov.on = false; document.body.classList.remove('ov'); }
 function drawOverview(){
@@ -855,22 +872,27 @@ function drawOverview(){
   const flat = (x, y) => ({ x: x * cam.z + cam.x, y: y * cam.z + cam.y });
   const at = (x, y, z) => { const a = flat(x, y), b = proj(x - cx, y - cy, z * e); return { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e, p: 1 + (b.p - 1) * e }; };
   for (const n of st.nodes) pts.set(n.id, at(n.x || 0, n.y || 0, (depth(n) - maxD / 2) * 90 + (hash(n.id) - .5) * 160));
-  const ln = (al, w) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.lineWidth = w; };
-  ln(.05, .5); ctx.beginPath(); const L = [...pts.values()]; L.forEach((a, i) => L.forEach((b, j) => { if (j > i) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } })); ctx.stroke();
-  ln(.45, 1); ctx.beginPath(); for (const n of st.nodes) { const a = n.parent && pts.get(n.parent), b = pts.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } ctx.stroke();
+  const ln = (al, w) => { ctx.strokeStyle = 'rgba(20,20,20,' + al + ')'; ctx.lineWidth = w; };
+  const zOf = new Map(st.nodes.map(n => [n.id, (depth(n) - maxD / 2) * 90 + (hash(n.id) - .5) * 160]));
+  ctx.font = `500 10px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#141414';
+  for (const c of ov.cloud) { const n = byId(c.id); if (!n) continue;
+    const q = at((n.x || 0) + c.ox * e, (n.y || 0) + c.oy * e, zOf.get(c.id) + c.oz), s2 = Math.max(.5, q.p * .95);
+    ctx.globalAlpha = e * Math.min(.6, .08 + .5 * q.p * q.p * q.p); ctx.setTransform(DPR * s2, 0, 0, DPR * s2, DPR * q.x, DPR * q.y); ctx.fillText(c.ch, 0, 0); }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; ctx.textAlign = 'start';
+  ln(.3, .8); ctx.beginPath(); for (const n of st.nodes) { const a = n.parent && pts.get(n.parent), b = pts.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } ctx.stroke();
   const ip = [];
   for (const x of st.ideas) { const p = ideaPos(x, false); if (!p) continue; const A = pts.get(p.ai), B = pts.get(p.bi); if (!A || !B) continue;
     const q = at(p.x, p.y, (hash(x.id) - .5) * 200 + 60); ip.push([q, x]);
     ctx.setLineDash([3, 4]); ln(.6, 1); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(A.x, A.y); ctx.moveTo(q.x, q.y); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.setLineDash([]); }
   const order = st.nodes.map(n => [n, pts.get(n.id)]).sort((a, b) => a[1].p - b[1].p);   // far first
   ctx.textBaseline = 'middle';
-  for (const [n, q] of order) { const d = Math.max(1.2, dotR(n) * q.p * (1 + e * .3)), fog = Math.min(1, .35 + .65 * q.p * q.p);
-    ctx.globalAlpha = fog; ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.arc(q.x, q.y, d, 0, 7); ctx.fill();
-    if (e > .2 && (!n.parent || weight(n) > 0)) { ctx.globalAlpha = fog * e; ctx.font = `${n.parent ? 600 : 800} ${Math.max(10, fontPx(n) * q.p * .8)}px Pretendard, system-ui, sans-serif`; ctx.fillText(n.text, q.x + d + 8, q.y); }
+  for (const [n, q] of order) { const d = Math.max(1.2, dotR(n) * q.p * (1 - e * .6)), fog = Math.min(1, .35 + .65 * q.p * q.p);
+    ctx.globalAlpha = fog; ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(q.x, q.y, d, 0, 7); ctx.fill();
+    if (e > .2) { ctx.globalAlpha = fog * e; ctx.font = `${n.parent ? 600 : 800} ${Math.max(10, fontPx(n) * q.p * .8)}px Pretendard, system-ui, sans-serif`; ctx.fillText(n.text, q.x + d + 8, q.y); }
     ctx.globalAlpha = 1; }
-  for (const [q, x] of ip) { ctx.globalAlpha = Math.min(1, .5 + .5 * q.p); ctx.fillStyle = '#0c0c0b'; ctx.strokeStyle = '#f2f2ee'; ctx.lineWidth = 1.5;
+  for (const [q, x] of ip) { ctx.globalAlpha = Math.min(1, .5 + .5 * q.p); ctx.fillStyle = '#fafaf8'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(q.x, q.y, 6 * q.p, 0, 7); ctx.fill(); ctx.stroke();
-    if (e > .2) { ctx.globalAlpha *= e; ctx.fillStyle = '#f2f2ee'; ctx.font = `700 ${Math.max(10, 13 * q.p)}px Pretendard, system-ui, sans-serif`; ctx.fillText(x.text, q.x + 12, q.y); } }
+    if (e > .2) { ctx.globalAlpha *= e; ctx.fillStyle = '#141414'; ctx.font = `700 ${Math.max(10, 13 * q.p)}px Pretendard, system-ui, sans-serif`; ctx.fillText(x.text, q.x + 12, q.y); } }
   ctx.globalAlpha = 1;
 }
 function frame(t){
@@ -878,16 +900,15 @@ function frame(t){
   for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
   $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = 'rgba(12,12,11,.7)'; ctx.fillRect(0, 0, W, H);   // motion trails
+  ctx.fillStyle = '#fafaf8'; ctx.fillRect(0, 0, W, H);   // clean paper each frame: trails smear on white
   if (ov.on || ov.k > .01) { drawOverview(); requestAnimationFrame(frame); return; }
   drawDust(cam.x, cam.y);
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
   for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
   // network: a faint hairline between every pair, firmer along branches, firmest on the walked path
-  const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
+  const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(20,20,20,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
-  line(st.sel ? .03 : .07, .5, () => live.forEach((a, i) => live.forEach((b, j) => { if (j > i) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } })));
   for (const lit of [false, true]) { line(lit ? .85 : st.sel ? .14 : .35, lit ? 2 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
     const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } }); }
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
@@ -896,10 +917,14 @@ function frame(t){
     const from = on.map(f => { const o = f._q && on.find(x => x._k === 'ask' && x._w === f._q); return o ? [fn.x + o._dx, fn.y + o._dy + o._ay] : [fr.x, fr.y]; });
     line(.28, .7, () => pts.forEach(([x, y], i) => { if (from[i][0] !== fr.x || from[i][1] !== fr.y) return; ctx.moveTo(fr.x, fr.y); ctx.lineTo(x, y); }));
     line(.5, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] === fr.x && from[i][1] === fr.y) return; ctx.moveTo(from[i][0], from[i][1]); ctx.lineTo(x, y); }));
-    line(.06, .5, () => pts.forEach(([x, y], i) => live.forEach((o, j) => { if (o !== fr && !((i + j) % 3)) { ctx.moveTo(o.x, o.y); ctx.lineTo(x, y); } })));
-    line(.1, .5, () => pts.forEach(([x, y], i) => pts.map(([u, v], j) => [j, (u - x) ** 2 + (v - y) ** 2]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, 3)
-      .forEach(([j]) => { ctx.moveTo(x, y); ctx.lineTo(pts[j][0], pts[j][1]); })));
-    ctx.fillStyle = 'rgba(242,242,238,.55)'; ctx.beginPath(); pts.forEach(([x, y]) => { ctx.moveTo(x + 2, y); ctx.arc(x, y, 2, 0, 7); }); ctx.fill();
+    // a new fragment is spelled by its own letters flying in from around it
+    on.forEach((f, i) => { if (f._born) return; f._born = 1; const ch = [...(f._w || '').replace(/\s/g, '')]; if (!ch.length || still) return;
+      for (let j = 0; j < 9; j++) { const a = Math.random() * 7, r = 80 + Math.random() * 170; motes.push({ f, x: pts[i][0] + Math.cos(a) * r, y: pts[i][1] + Math.sin(a) * r, ch: ch[j % ch.length], t: 0 }); } });
+    ctx.font = `600 13px ${FAM}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#141414';
+    for (let i = motes.length; i--;) { const m = motes[i], f = m.f; m.t += .022; if (m.t >= 1 || !f.classList.contains('on')) { motes.splice(i, 1); continue; }
+      m.x += (fn.x + f._dx - m.x) * .1; m.y += (fn.y + f._dy + f._ay - m.y) * .1; ctx.globalAlpha = .6 * (1 - m.t); ctx.fillText(m.ch, m.x, m.y); }
+    ctx.globalAlpha = 1; ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = 'rgba(20,20,20,.55)'; ctx.beginPath(); pts.forEach(([x, y]) => { ctx.moveTo(x + 2, y); ctx.arc(x, y, 2, 0, 7); }); ctx.fill();
   }
   if (weave.from) { const a = rt.get(weave.from) || byId(weave.from), b = weave.to ? rt.get(weave.to) || byId(weave.to) : mouse;
     if (a && b) { ctx.setLineDash([4 / cam.z, 5 / cam.z]); line(.75, 1.2, () => { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }); ctx.setLineDash([]); }
@@ -907,12 +932,12 @@ function frame(t){
     // once an idea is written, the panel steps aside so its line stays readable
     const made = weave.made && ideaEls.get(weave.made), mp = made && ideaPos(st.ideas.find(y => y.id === weave.made), true), q = mp || p;
     if (q) { w.style.left = q.x * cam.z + cam.x + (made ? made.querySelector('.lab2').offsetWidth + 34 : 0) + 'px'; w.style.top = q.y * cam.z + cam.y + 'px'; }
-    if (p) { ctx.strokeStyle = '#f2f2ee'; ctx.globalAlpha = .5; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
+    if (p) { ctx.strokeStyle = '#141414'; ctx.globalAlpha = .5; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
   for (const x of st.ideas) {
     const p = ideaPos(x, true), el = ideaEls.get(x.id); if (!p) continue;
     const dim = st.sel && !litPath.has(p.ai) && !litPath.has(p.bi);
     ctx.setLineDash([3 / cam.z, 4 / cam.z]); line(dim ? .12 : .5, .8, () => { ctx.moveTo(p.x, p.y); ctx.lineTo(p.a.x, p.a.y); ctx.moveTo(p.x, p.y); ctx.lineTo(p.b.x, p.b.y); }); ctx.setLineDash([]);
-    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#0c0c0b'; ctx.strokeStyle = '#f2f2ee'; ctx.lineWidth = 1.5 / cam.z;
+    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#fafaf8'; ctx.strokeStyle = '#141414'; ctx.lineWidth = 1.5 / cam.z;
     ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fill(); ctx.stroke(); ctx.globalAlpha = 1;
     if (el) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; el.classList.toggle('dim', !!dim); }
   }
@@ -921,9 +946,9 @@ function frame(t){
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
     const d = dotR(n) * (1 + .35 * r.h);
-    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.arc(r.x, r.y, d, 0, 7); ctx.fill();
+    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.arc(r.x, r.y, d, 0, 7); ctx.fill();
     if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
-      ctx.strokeStyle = 'rgba(242,242,238,.6)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(20,20,20,.6)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
       ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5 + k * 26, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
   }
@@ -1095,26 +1120,30 @@ function renderBoards(){
 }
 // step 1: a breathing dot sphere; typing stirs it, Enter bursts it and the dots regroup into your word
 const orb = (() => {
-  const cv = $('#orb'), c = cv.getContext('2d'), small = innerWidth < 600, N = small ? 420 : 900, P = [];
+  const cv = $('#orb'), c = cv.getContext('2d'), small = innerWidth < 600, N = small ? 200 : 320, P = [], pm = { x: -999, y: -999 };
+  addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); if (!r.width) return; pm.x = (e.clientX - r.left) * W / r.width; pm.y = (e.clientY - r.top) * H / r.height; }, { passive: true });
   let W = 0, H = 0, dpr = 1, R = 100, cx = 0, cy = 0, mode = 'orb', energy = 0, raf = 0, rot = 0, t = 0, S = 0, frames = 0;
   for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;   // Fibonacci sphere
-    P.push({ ux: Math.cos(a) * r, uy: y, uz: Math.sin(a) * r, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, k: .05 + Math.random() * .08, al: .5, sz: 1.4 }); }
+    P.push({ ux: Math.cos(a) * r, uy: y, uz: Math.sin(a) * r, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, ox: 0, oy: 0, k: .05 + Math.random() * .08, al: .5, sz: 1, ch: pick(GLYPHS) }); }
   function size(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
     R = innerWidth < 600 ? 66 : 96; cx = W / 2; cy = Math.max(R + 20, $('#topic').offsetTop - R - 60); }
   function draw(){
     t += .016; rot += .0045 + energy * .02; energy *= .94; frames++;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#f2f2ee';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#141414'; c.font = `500 10px ${FAM}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const cr = Math.cos(rot), sr = Math.sin(rot);
     for (const p of P) {
       if (mode === 'orb') {
         const x = p.ux * cr - p.uz * sr, z = p.ux * sr + p.uz * cr, y = p.uy;
         const n = .07 * Math.sin(3 * p.ux + t * 1.3) * Math.cos(3 * p.uy + t) + .05 * Math.sin(2 * p.uz + t * .7) + energy * (Math.random() - .5) * .14;
         const rr = R * (1 + n + energy * .05), k = 3 / (3 - z);
-        p.tx = cx + x * rr * k; p.ty = cy + y * rr * k; p.al = .2 + .65 * (z + 1) / 2; p.sz = (small ? 1.3 : 1.6) * k;
-        const f = Math.min(1, p.k * 3); p.x += (p.tx - p.x) * f; p.y += (p.ty - p.y) * f;
+        p.tx = cx + x * rr * k; p.ty = cy + y * rr * k; p.al = .06 + .84 * ((z + 1) / 2) ** 3; p.sz = (small ? .9 : 1.05) * k;
+        // letters near the pointer lean away, then spring back
+        const dx = p.tx - pm.x, dy = p.ty - pm.y, d = Math.hypot(dx, dy) || 1, push = d < 120 ? (1 - d / 120) * 48 : 0;
+        p.ox += (dx / d * push - p.ox) * .18; p.oy += (dy / d * push - p.oy) * .18;
+        const f = Math.min(1, p.k * 3); p.x += (p.tx + p.ox - p.x) * f; p.y += (p.ty + p.oy - p.y) * f;
       } else if (mode === 'burst') { p.x += p.vx; p.y += p.vy; p.vx *= .9; p.vy *= .9; p.al = Math.max(.25, p.al * .98); }
-      else { p.x += (p.tx - p.x) * p.k * 1.6; p.y += (p.ty - p.y) * p.k * 1.6; p.al += (.9 - p.al) * .1; p.sz += ((small ? 1.4 : 1.7) - p.sz) * .1; }
-      c.globalAlpha = p.al; c.fillRect(p.x - p.sz / 2, p.y - p.sz / 2, p.sz, p.sz);
+      else { p.x += (p.tx - p.x) * p.k * 1.6; p.y += (p.ty - p.y) * p.k * 1.6; p.al += (.9 - p.al) * .1; p.sz += (.75 - p.sz) * .1; }
+      c.globalAlpha = p.al; c.setTransform(dpr * p.sz, 0, 0, dpr * p.sz, dpr * p.x, dpr * p.y); c.fillText(p.ch, 0, 0);
     }
     raf = requestAnimationFrame(draw);
   }
@@ -1134,6 +1163,8 @@ const orb = (() => {
       raf = requestAnimationFrame(draw); },
     stop(){ cancelAnimationFrame(raf); raf = 0; },
     stir(){ energy = Math.min(1.4, energy + .7); },
+    // what you type seeps into the sphere: a few letters turn into yours
+    feed(t){ const ch = [...t.replace(/\s/g, '')]; if (ch.length) for (let i = 0; i < N * .05; i++) pick(P).ch = pick(ch); },
     // burst, regroup into the word, then report where the word sits on screen
     burst(word, done){
       $('#s1').classList.add('burst'); mode = 'burst';
@@ -1146,7 +1177,7 @@ const orb = (() => {
   };
 })();
 addEventListener('resize', () => { if (step === 1) orb.start(); });
-$('#topic').addEventListener('input', () => orb.stir());
+$('#topic').addEventListener('input', e => { orb.stir(); orb.feed(e.target.value); });
 // step 1: the camera leans in toward the field while you type
 { const t = $('#topic'), s1 = $('#s1'), lean = () => { const w = s1.querySelector('.wrap'), r = t.getBoundingClientRect(), b = w.getBoundingClientRect();
     w.style.transformOrigin = `${r.left + r.width / 2 - b.left}px ${r.top + r.height / 2 - b.top}px`; s1.classList.toggle('typing', document.activeElement === t && !!t.value); };
@@ -1162,7 +1193,7 @@ function land(word, from){
   const n = root(); if (!n || !from) return;
   camAnim?.cancel(); zoomStage(1, 1, 6, 0, 900);   // the map surfaces in place; the word does the travelling
   const sw = ensureRt(n).el.querySelector('span').offsetWidth;
-  flyText(word, from, { x: (n.x + dotR(n) + 22 + sw / 2) * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, color: '#f2f2ee', hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
+  flyText(word, from, { x: (n.x + dotR(n) + 22 + sw / 2) * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, color: '#141414', hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
 }
 
 // step 3
