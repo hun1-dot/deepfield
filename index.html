@@ -274,6 +274,9 @@ input{caret-color:var(--fg)}
 #stage{--bg:#f4f4f6}#stage .node span::before{display:none}
 #stage .node span{background:#1f1bff;color:#fff;padding:3px 9px;text-shadow:none;font-weight:600}
 #stage .node.root span{padding:6px 13px;font-weight:800}
+#stage .node span{display:inline-block;rotate:var(--tilt,0deg);clip-path:polygon(0 0,calc(100% - var(--cut,8px)) 0,100% var(--cut,8px),100% 100%,0 100%)}
+#stage .node[data-cut="1"] span{clip-path:polygon(0 0,100% 0,100% 100%,var(--cut,8px) 100%,0 calc(100% - var(--cut,8px)))}
+#stage .node.sel span{outline:0;box-shadow:inset 0 0 0 2px #fff;background:#0d0acc}
 #stage .node.sel span{outline:2px solid #1f1bff;outline-offset:3px}
 #stage .node:hover span{background:#0d0acc}
 #stage .node span[data-m]:not([data-m=""])::after{color:#ffffffa8}
@@ -442,7 +445,9 @@ function render(){
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
       el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button><button class="wv" title="다른 단어와 엮기" aria-label="엮기">⤳</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
-    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', (n.parent ? 2 : 4) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px'); r.el = el;
+    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', (n.parent ? 2 : 4) + 'px'); el.style.setProperty('--fs', fontPx(n) + 'px');
+    if (!el.style.getPropertyValue('--tilt')) { let h = 0; for (const c of String(n.id)) h = (h * 31 + c.charCodeAt(0)) | 0; h = Math.abs(h);
+      el.style.setProperty('--tilt', ((h % 9) - 4) * .45 + 'deg'); el.style.setProperty('--cut', 5 + (h % 4) * 3 + 'px'); el.dataset.cut = h % 2; } r.el = el;
     const sp = el.querySelector('span'); if (sp) { sp.textContent = n.text; sp.dataset.m = kids(n.id).length ? weight(n) : ''; }   // no span while its name is being edited
     el.querySelector('small').textContent = n.lens || '';
     el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
@@ -926,10 +931,11 @@ function frame(t){
   // network: a faint hairline between every pair, firmer along branches, firmest on the walked path
   const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(31,27,255,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
-  // a loose dotted web across the map, like a wiring diagram
-  ctx.setLineDash([2 / cam.z, 4 / cam.z]); line(st.sel ? .1 : .28, .8, () => live.forEach((p, i) => live.forEach((q, j) => { if (j > i && (i * 7 + j * 3) % 4 === 0) { ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } }))); ctx.setLineDash([]);
-  for (const lit of [false, true]) { line(lit ? .7 : st.sel ? .1 : .22, lit ? 1.2 : .6, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
-    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } }); }
+
+  // tidy elbows (ordered) drawn as broken pieces (fragmented); the walked path is whole
+  for (const lit of [false, true]) { ctx.setLineDash(lit ? [] : [14 / cam.z, 7 / cam.z]); line(lit ? .9 : st.sel ? .15 : .45, lit ? 1.6 : 1, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { const mx = a.x + Math.max(24, (b.x - a.x) * .45); ctx.moveTo(a.x, a.y); ctx.lineTo(mx, a.y); ctx.lineTo(mx, b.y); ctx.lineTo(b.x, b.y); } } }); }
+  ctx.setLineDash([]);
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
