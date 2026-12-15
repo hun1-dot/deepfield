@@ -358,7 +358,7 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
 </div>
 <div id="memo"><textarea id="memoIn" aria-label="메모" placeholder="이 단어 메모 — 떠오른 생각을 그냥 적어두세요"></textarea></div>
 <div id="tray" aria-live="polite"></div>
-<div id="weave" role="dialog" aria-label="두 단어 엮기"><small></small><p class="q"></p><input aria-label="한 줄 아이디어" autocomplete="off"><button class="go" hidden>이걸로 그리기 → <small>Enter</small></button></div>
+<div id="weave" role="dialog" aria-label="두 단어 엮기"><small></small><p class="q"></p><input aria-label="한 줄 아이디어" autocomplete="off"></div>
 <div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
 <div id="toast" role="status"></div>
 <section id="s1" class="screen" aria-label="1 주제"><div class="wrap"><canvas id="orb" aria-hidden="true"></canvas>
@@ -369,12 +369,11 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
   <h2>담은 단어 — 두 개를 골라 합쳐 보세요</h2>
   <div id="cards"></div>
   <div id="mix"></div>
-  <h2 style="margin-top:36px">아이디어 — ★ 마음에 드는 걸 골라 그리기로</h2>
+  <h2 style="margin-top:36px">아이디어 — 맵 위에도 점으로 놓여요</h2>
   <ul id="ideas"></ul>
   <div class="foot"><button id="copy">글로 복사</button></div>
-  <button id="back2" class="nav back">← 맵</button><button id="draw3" class="nav fwd" hidden>그리기 →</button>
+  <button id="back2" class="nav back">← 맵</button>
 </div></section>
-<section id="s4i" class="screen" aria-label="그리기로 가는 중"><h2><small></small><span></span></h2></section>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -791,18 +790,16 @@ function weaveTo(id){
   const A = byId(weave.from), B = byId(id); weave.to = id; stage.classList.remove('weaving'); weave.tmp = { aId: A.id, bId: B.id, a: A.text, b: B.text };
   const w = $('#weave'), asks = [`${A.text}의 핵심을 ${B.text}에 옮기면?`, `${jo(A.text, '과', '와')} ${jo(B.text, '이', '가')} 한 장면에 있다면?`, `${A.text}의 약점을 ${jo(B.text, '이', '가')} 메운다면?`];
   w.querySelector('small').textContent = `${A.text} × ${B.text}`; w.querySelector('.q').textContent = asks[Math.floor(Math.random() * asks.length)];
-  const inp = w.querySelector('input'); inp.value = ''; inp.placeholder = '한 줄 아이디어 → Enter'; w.querySelector('.go').hidden = true;
+  const inp = w.querySelector('input'); inp.value = ''; inp.placeholder = '한 줄 아이디어 → Enter';
   w.classList.add('on'); $('#hint').textContent = ''; const p = ideaPos(weave.tmp, false); if (p) centerOn(p); setTimeout(() => inp.focus(), 60);
 }
-function drawWoven(){ const id = weave.made, i = st.ideas.findIndex(y => y.id === id), el = ideaEls.get(id)?.querySelector('p'); weaveEnd(); if (i >= 0) toSketch(i, el); }
+
 function renderIdeaDots(){
   const w = $('#world'), keep = new Set();
   for (const x of st.ideas) { if (!x.id || !ends(x)) continue; keep.add(x.id);
     let el = ideaEls.get(x.id);
     if (!el) { el = document.createElement('div'); el.className = 'idea'; el.dataset.id = x.id; el.innerHTML = '<div class="lab2"><p></p></div>'; w.append(el); ideaEls.set(x.id, el); }
-    el.querySelector('p').textContent = x.text; el.title = `${x.a} × ${x.b} — 눌러서 그리기`;
-    const th = thumbOf(x), im = el.querySelector('img');
-    if (th && !im) { const i = new Image(); i.alt = '스케치'; i.src = th; el.querySelector('.lab2').append(i); } else if (im && th) im.src = th; else if (im) im.remove(); }
+    el.querySelector('p').textContent = x.text; el.title = `${x.a} × ${x.b}`; }
   for (const [id, el] of ideaEls) if (!keep.has(id)) { el.remove(); ideaEls.delete(id); }
 }
 function ensureRt(n, origin){
@@ -885,7 +882,7 @@ $('#in').addEventListener('keydown', e => {
 $('#world').addEventListener('click', e => {
   const wv = e.target.closest('.wv'); if (wv) { e.stopPropagation(); weaveStart(wv.closest('.node').dataset.id); return; }
   if (weave.from && !weave.to) { const to = e.target.closest('.node'); if (to && to.dataset.id !== weave.from) { e.stopPropagation(); weaveTo(to.dataset.id); return; } }
-  const idea = e.target.closest('.idea'); if (idea) { e.stopPropagation(); const i = st.ideas.findIndex(y => y.id === idea.dataset.id); if (i >= 0) toSketch(i, idea.querySelector('p')); return; }
+  const idea = e.target.closest('.idea'); if (idea) { e.stopPropagation(); pulse(idea, 1.1); return; }
   const x = e.target.closest('.x'), el = e.target.closest('.node');
   if (x) { e.stopPropagation(); drop(el.dataset.id); return; }
   if (el && (e.target.closest('.pk') || e.shiftKey)) { e.stopPropagation(); togglePick(el.dataset.id); return; }
@@ -991,7 +988,7 @@ function flyText(text, from, to, { ms = 850, delay = 0, weight = 800, hide, land
   a.onfinish = end; setTimeout(end, ms + delay + 400);   // never strand the user if the browser stalls the animation
 }
 
-// ---------- flow: 1 topic → 2 pull words → 3 combine → 4 sketch (sketch.html) ----------
+// ---------- flow: 1 topic → 2 pull words → 3 combine; ideas land back on the map ----------
 const BOARDS = 'deepfield.boards.v1', SK = 'deepfield.sketch.v1';
 const HINTS = { 1: '', 2: '단어를 눌러 펼치고, 걸리는 건 ＋로 담고, ⤳로 다른 단어와 엮어요', 3: '두 개를 골라 한 줄 아이디어로' };
 let step = 0;
@@ -1128,9 +1125,9 @@ function renderS3(){
     const asks = [`${A.text}의 핵심을 ${B.text}에 옮기면?`, `${jo(A.text, '과', '와')} ${jo(B.text, '이', '가')} 한 장면에 있다면?`, `${A.text}의 약점을 ${jo(B.text, '이', '가')} 메운다면?`];
     const inp = m.querySelector('input');
     asks.forEach(q => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => { inp.value = q.replace(/\?$/, ' → '); inp.focus(); }; m.querySelector('.asks').append(b); });
-    const go4 = document.createElement('button'); go4.className = 'drawnow'; go4.innerHTML = '이걸로 그리기 → <small>Enter</small>'; m.append(go4);
+    const go4 = document.createElement('button'); go4.className = 'drawnow'; go4.innerHTML = '맵에서 보기 → <small>Enter</small>'; m.append(go4);
     const showGo = () => { go4.hidden = !st.ideas.some(y => y.id === lastNew) || !!inp.value.trim(); };
-    const drawNew = () => { const k = st.ideas.findIndex(y => y.id === lastNew); if (k >= 0) { st.ideas[k].star = true; save(); toSketch(k); } };
+    const drawNew = () => { const id = lastNew; if (!st.ideas.some(y => y.id === id)) return; go(2); setTimeout(() => showIdea(id), 450); };
     go4.onclick = drawNew; inp.addEventListener('input', showGo); showGo();
     inp.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing) return;
       if (!inp.value.trim()) { if (lastNew) drawNew(); return; }
@@ -1139,39 +1136,27 @@ function renderS3(){
   renderIdeas();
 }
 function renderIdeas(){
-  const ul = $('#ideas'); ul.innerHTML = ''; $('#draw3').hidden = !st.ideas.length;
+  const ul = $('#ideas'); ul.innerHTML = '';
   if (!st.ideas.length) { ul.innerHTML = '<li class="empty" style="border:0">합친 아이디어가 여기 쌓여요.</li>'; return; }
   st.ideas.forEach((x, i) => { const li = document.createElement('li'); li.className = x.star ? 'on' : '';
-    li.innerHTML = '<button class="star" aria-label="별표"></button><p><small></small><span></span></p><button class="draw">그리기 →</button>';
-    const th = x.id && thumbOf(x); if (th) { const im = new Image(); im.className = 'thumb'; im.alt = '스케치'; im.dataset.id = x.id; im.src = th; im.onclick = () => toSketch(i); li.querySelector('.draw').before(im); li.querySelector('.draw').textContent = '다시 그리기 →'; }
+    li.innerHTML = '<button class="star" aria-label="별표"></button><p><small></small><span></span></p>';
     const s = li.querySelector('.star'); s.textContent = x.star ? '★' : '☆'; s.setAttribute('aria-pressed', !!x.star);
     li.querySelector('small').textContent = `${x.a} × ${x.b}`; li.querySelector('span').textContent = x.text;
     s.onclick = () => { x.star = !x.star; save(); renderIdeas(); ul.children[i].querySelector('.star').classList.add('pop'); };
-    li.querySelector('.draw').onclick = () => { x.star = true; save(); toSketch(i); };
     ul.append(li); });
 }
 $('#back2').onclick = () => go(2);
-$('#draw3').onclick = () => { const i = Math.max(0, st.ideas.findIndex(x => x.star)); if (st.ideas[i]) toSketch(i); };
 $('#weave input').addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing) return;
   if (e.key === 'Escape') return weaveEnd(); if (e.key !== 'Enter') return;
   const v = e.target.value.trim();
   if (v) { const t = weave.tmp, x = { id: uid(), ...t, text: v, star: true }; st.ideas.unshift(x); [t.aId, t.bId].forEach(i => st.picked.includes(i) || st.picked.push(i));
-    weave.made = x.id; e.target.value = ''; e.target.placeholder = '하나 더 써도 돼요'; $('#weave .go').hidden = false; render(); save();
+    weave.made = x.id; e.target.value = ''; e.target.placeholder = '하나 더 써도 돼요 · 빈 칸에서 Enter로 닫기'; render(); save();
     const el = ideaEls.get(x.id); if (el) pulse(el, 1.15); return; }
-  if (weave.made) drawWoven();   // Enter on an empty line: draw the one just written
+  weaveEnd();   // Enter on an empty line: done
 });
-$('#weave .go').onclick = drawWoven;
-function toSketch(i, fromEl){
-  const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2'), sp = h2.querySelector('span'), line = fromEl || $('#ideas').children[i]?.querySelector('p span');
-  const url = 'sketch.html?id=' + encodeURIComponent(x?.id || '') + '&i=' + i;
-  if (still || !x || !line) { location.href = url; return; }
-  const from = spot(line);
-  h2.querySelector('small').textContent = `${x.a} × ${x.b}`; sp.textContent = x.text;
-  $('#s3').classList.add('past'); $('#s3').classList.remove('on'); s.classList.add('on');
-  $('#go3').style.display = $('#out').style.display = 'none'; $('#hint').textContent = '';
-  flyText(x.text, from, spot(sp), { ms: 700, hide: sp, land: () => location.href = url });
-}
-addEventListener('pageshow', e => { if (e.persisted) { $('#s4i').classList.remove('on'); go(3); } });
+// the map glides to an idea and greets it
+function showIdea(id){ const x = st.ideas.find(y => y.id === id), p = x && ideaPos(x, false); if (!p) return;
+  deselect(); centerOn(p, 1); setTimeout(() => { const el = ideaEls.get(id); if (el) pulse(el, 1.15); knock($('#stage'), 3); }, 650); }
 $('#copy').onclick = async () => {
   if (!st.nodes.length) return;
   const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + n.text); kids(n.id).forEach(k => walk(k, d + 1)); };
@@ -1228,14 +1213,6 @@ save();
 // first paint lands on the right screen at once — no fade that lets the map show through
 document.documentElement.classList.add('boot'); requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('boot')));
 go(+location.hash.slice(1) || (st.nodes.length ? 2 : 1));
-// back from drawing: the sketch comes home as a thumbnail on its idea
-{ const id = sessionStorage.getItem('deepfield.drawn'); sessionStorage.removeItem('deepfield.drawn');
-  const x = id && st.ideas.find(y => y.id === id), p = x && step === 2 && ideaPos(x, false);
-  if (p) { deselect(); centerOn(p, 1); Object.assign(cam, tcam); zoomStage(1.35, 1, 8, 0, 1000);
-    const img = ideaEls.get(id)?.querySelector('img');
-    if (img && !still) setTimeout(() => { const r = img.getBoundingClientRect();
-      img.animate([{ translate: `${innerWidth / 2 - r.left - r.width / 2}px ${innerHeight / 2 - r.top - r.height / 2}px`, scale: 6, opacity: .2 }, { translate: '0 0', scale: 1, opacity: 1 }],
-        { duration: 900, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }).onfinish = () => { pulse(ideaEls.get(id), 1.08); knock($('#stage'), 3); }; }, 350); } }
 }
 </script>
 </body>
