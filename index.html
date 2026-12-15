@@ -271,6 +271,10 @@ input{caret-color:var(--fg)}
 .drawnow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:13px 16px;border-radius:12px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;font-size:15px;animation:rise .35s var(--ease)}
 .drawnow:hover{background:#2c2c2a}.drawnow[hidden]{display:none}
 .boot .screen{transition:none!important}
+#s1 li{display:flex;align-items:stretch}#s1 li>button:first-child{flex:1}
+#s1 li .del{flex:none;border:0;border-bottom:1px solid #00000014;border-radius:0;padding:0 10px;color:#9a9a94;font-size:16px;opacity:0;transition:opacity .15s}
+#s1 li:hover .del,#s1 li .del:focus-visible{opacity:1}#s1 li .del:hover{color:#d33;background:none}
+@media (hover:none){#s1 li .del{opacity:1}}
 #stage{--bg:#f4f4f6}#stage .node span::before{display:none}
 #stage .node span{background:#1f1bff;color:#fff;padding:3px 9px;text-shadow:none;font-weight:600}
 #stage .node.root span{padding:6px 13px;font-weight:800}
@@ -1137,10 +1141,16 @@ function renderBoards(){
   const list = boards(), el = $('#boards'); el.innerHTML = '';
   if (!st.nodes.length && !list.length) return;
   el.innerHTML = '<h2>이어서 하기</h2><ul></ul>'; const ul = el.querySelector('ul');
-  const row = (topic, meta, fn, cur) => { const li = document.createElement('li'); if (cur) li.className = 'cur'; const b = document.createElement('button');
-    b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = topic; b.lastChild.textContent = meta; b.onclick = fn; li.append(b); ul.append(li); };
-  if (st.nodes.length) row(root()?.text || '지금 판', `지금 판 · 단어 ${st.nodes.length} · 아이디어 ${st.ideas.length}`, () => go(2), true);
-  list.forEach((b, i) => row(b.topic, `${when(b.at)} · 단어 ${b.map.nodes.length} · 아이디어 ${(b.map.ideas || []).length}`, () => reopen(i)));
+  const row = (topic, meta, fn, cur, del) => { const li = document.createElement('li'); if (cur) li.className = 'cur'; const b = document.createElement('button');
+    b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = topic; b.lastChild.textContent = meta; b.onclick = fn;
+    const x = document.createElement('button'); x.className = 'del'; x.textContent = '×'; x.title = '이 판 지우기'; x.setAttribute('aria-label', `'${topic}' 판 지우기`);
+    x.onclick = () => { if (confirm(`'${topic}' 판을 지울까요? 되돌릴 수 없어요.`)) { del(); renderBoards(); } };
+    li.append(b, x); ul.append(li); };
+  if (st.nodes.length) row(root()?.text || '지금 판', `지금 판 · 단어 ${st.nodes.length} · 아이디어 ${st.ideas.length}`, () => go(2), true, () => {
+    dropSketches(st.ideas); st = { nodes: [], dropped: [], sel: null, picked: [], ideas: [] }; localStorage.removeItem(SK);
+    clearFrags(); [...$('#world').querySelectorAll('.node,.idea')].forEach(e => e.remove()); rt.clear(); ideaEls.clear(); save(); });
+  list.forEach((b, i) => row(b.topic, `${when(b.at)} · 단어 ${b.map.nodes.length} · 아이디어 ${(b.map.ideas || []).length}`, () => reopen(i), false, () => {
+    const l = boards(); const [gone] = l.splice(i, 1); dropSketches(gone?.map?.ideas); localStorage.setItem(BOARDS, JSON.stringify(l)); }));
 }
 // step 1: a breathing dot sphere; typing stirs it, Enter bursts it and the dots regroup into your word
 const orb = (() => {
