@@ -456,6 +456,7 @@ const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('
 // ---------- layout: depth goes right, siblings stack; keeps the map deep rather than wide ----------
 const PAL = ['#f5a524', '#a78bfa', '#22c3d6', '#ec4899', '#34c759', '#e5d34a', '#ef5a4f'];
 function layout(){
+  if (st.lay !== 2) { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); st.lay = 2; }
   const R1 = 150, RS = 125, rs = roots(); let ox = 0;
   const leaves = n => { const c = kids(n.id); return c.length ? c.reduce((t, k) => t + leaves(k), 0) : 1; };
   const deep = n => { const c = kids(n.id); return c.length ? 1 + Math.max(...c.map(deep)) : 0; };
@@ -978,8 +979,8 @@ function frame(t){
   // soft radial curves; the walked path is bright
   for (const lit of [false, true]) line(lit ? .85 : st.sel ? .07 : .16, lit ? 1.4 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
     const a = rt.get(n.parent), b = rt.get(n.id), c = rt.get(n._root), p = byId(n.parent); if (!a || !b || !c || !p) continue;
-    const m = (p._rr + n._rr) / 2, pa = p._a == null ? n._a : p._a;
-    ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(c.x + Math.sin(pa) * m, c.y - Math.cos(pa) * m, c.x + Math.sin(n._a) * m, c.y - Math.cos(n._a) * m, b.x, b.y); } });
+    const h = (n._rr - p._rr) / 2, pa = p._a == null ? n._a : p._a;
+    ctx.moveTo(a.x, a.y); ctx.bezierCurveTo(a.x + Math.sin(pa) * h, a.y - Math.cos(pa) * h, b.x - Math.sin(n._a) * h, b.y + Math.cos(n._a) * h, b.x, b.y); } });
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
