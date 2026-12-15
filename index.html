@@ -60,7 +60,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 .node span{position:relative;z-index:0;font-size:15px;font-weight:600;padding:1px 7px;text-shadow:0 0 2px #fff,0 0 4px #fff;transition:font-size .3s}
 .node span::before{content:"";position:absolute;inset:-12px -18px;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.8) 35%,rgba(255,255,255,0));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);-webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent);mask-image:radial-gradient(closest-side,#000 45%,transparent)}
 .node.root span{font-size:20px;font-weight:800}
-.node small{position:absolute;z-index:1;left:50%;top:-15px;transform:translateX(-50%);font-size:11px;color:var(--dim)}
+.node small{position:absolute;z-index:1;left:22px;top:-15px;font-size:11px;color:var(--dim)}
 .node.sel span{font-size:19px;font-weight:800}
 .node.onpath:not(.sel) span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 .node .x{position:absolute;left:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 .frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s,left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1);border:0;padding:4px;border-radius:8px;background:none}
 .frag.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .node .lab{transition:opacity .4s,top .4s,transform .4s}.node.dim .lab{opacity:.22}
-.node.sel .lab{top:calc(var(--r) + 8px);transform:translateX(-50%)}
+.node .lab,.node.sel .lab{top:0;transform:translate(calc(var(--d,4px) + 22px),-50%)}
 .node:hover span{font-weight:800}.node.dim:hover .lab{opacity:1}
 .frag:hover{background:#0000000a}
 .frag::before{display:none}
@@ -381,7 +381,7 @@ function render(){
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
       el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
-    const r = ensureRt(n); el.style.setProperty('--r', r.R + 'px'); r.el = el;
+    const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', dotR(n) + 'px'); r.el = el;
     const sp = el.querySelector('span'); if (sp) sp.textContent = n.text;   // no span while its name is being edited
     el.querySelector('small').textContent = n.lens || '';
     el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
@@ -697,20 +697,12 @@ function iconFor(info, term){
     return pick ? 'https://api.iconify.design/' + pick.replace(':', '/') + '.svg?height=96' : null;
   })().catch(() => null);
 }
+const dotR = n => n.parent ? 3 + Math.min(4, kids(n.id).length) : 7;
 function ensureRt(n, origin){
   if (rt.has(n.id)) return rt.get(n.id);
   const from = origin || rt.get(n.parent) || { x: n.x || 0, y: n.y || 0 };
-  const r = { x: from.x, y: from.y, R: n.parent ? 46 : 66, rot: 0, seed: Math.random() * 9,
-    ps: Array.from({ length: PER }, () => ({ x: from.x + (Math.random() - .5) * 16, y: from.y + (Math.random() - .5) * 16, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, s: Math.random(), tx: 0, ty: 0, a: .5, z: 0 })) };
-  rt.set(n.id, r); assign(r, null);
-  (async () => {
-    const info = await lookup(n.text);
-    // only trust the article's picture when the article really is this word (avoids e.g. 자취 -> the maths "locus")
-    const same = info.title && (norm(info.title).includes(norm(n.text)) || norm(n.text).includes(norm(info.title)));
-    const icon = await iconFor(info, n.text);   // icon, then the article's picture, then the word itself
-    const base = (icon && await getShape('v:' + icon)) || (same && info.thumb && await getShape('i:' + info.thumb)) || await getShape('t:' + n.text.slice(0, 6));
-    if (rt.get(n.id) === r) assign(r, base);
-  })();
+  const r = { x: from.x, y: from.y, R: n.parent ? 46 : 66, h: 0 };
+  rt.set(n.id, r);
   return r;
 }
 
@@ -724,54 +716,30 @@ function frame(t){
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
   for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
     if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
-  // branches: thin curves from cloud edge to cloud edge
-  ctx.lineWidth = 1 / cam.z;
-  const pt = (r, k) => r.ps[k % r.ps.length], hair = (al, fn) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.beginPath(); fn(); ctx.stroke(); };
-  ctx.lineWidth = .5 / cam.z;
+  // network: a faint hairline between every pair, firmer along branches, firmest on the walked path
+  const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
-  hair(st.sel ? .008 : .035, () => live.forEach((a, i) => live.forEach((b, j) => { if (j <= i) return;
-    for (let k = 0; k < 7; k++) { const p = pt(a, k * 67 + j * 13), q = pt(b, k * 41 + i * 29); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } })));
-  for (const lit of [false, true]) hair(lit ? .24 : st.sel ? .03 : .08, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
-    const a = rt.get(n.parent), b = rt.get(n.id); if (!a || !b) continue;
-    for (let k = 0; k < (lit ? 36 : 24); k++) { const p = pt(a, k * 61 + 7), q = pt(b, k * 43 + 11); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } } });
+  line(st.sel ? .03 : .07, .5, () => live.forEach((a, i) => live.forEach((b, j) => { if (j > i) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } })));
+  for (const lit of [false, true]) line(lit ? .8 : st.sel ? .14 : .35, lit ? 1.3 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } });
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const pts = frags.filter(f => f.classList.contains('on') && f._dx != null).map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
-    hair(.06, () => pts.forEach(([x, y], i) => {
-      for (let k = 0; k < 18; k++) { const p = pt(fr, i * 37 + k * 53); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); }
-      live.forEach((o, j) => { if (o === fr || (i + j) % 3) return; for (let k = 0; k < 3; k++) { const p = pt(o, i * 19 + k * 71); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); } }); }));
-    hair(.1, () => pts.forEach(([x, y], i) => pts.map(([u, v], j) => [j, (u - x) ** 2 + (v - y) ** 2]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, 3)
+    line(.28, .7, () => pts.forEach(([x, y]) => { ctx.moveTo(fr.x, fr.y); ctx.lineTo(x, y); }));
+    line(.06, .5, () => pts.forEach(([x, y], i) => live.forEach((o, j) => { if (o !== fr && !((i + j) % 3)) { ctx.moveTo(o.x, o.y); ctx.lineTo(x, y); } })));
+    line(.1, .5, () => pts.forEach(([x, y], i) => pts.map(([u, v], j) => [j, (u - x) ** 2 + (v - y) ** 2]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, 3)
       .forEach(([j]) => { ctx.moveTo(x, y); ctx.lineTo(pts[j][0], pts[j][1]); })));
+    ctx.fillStyle = 'rgba(242,242,238,.55)'; ctx.beginPath(); pts.forEach(([x, y]) => { ctx.moveTo(x + 2, y); ctx.arc(x, y, 2, 0, 7); }); ctx.fill();
   }
-  ctx.lineWidth = 1 / cam.z;
-  const rr = 60 / cam.z;
   for (const n of st.nodes) {
     const r = rt.get(n.id); if (!r) continue;
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
-    // idle clouds turn and breathe like 3D blobs; the selected one flattens so its shape reads
-    r.rot += ((focus ? 0 : Math.sin(time * .35 + r.seed) * .75) - r.rot) * .04;
-    const cs = Math.cos(r.rot), sn = Math.sin(r.rot);
-    r.h = (r.h || 0) + ((n.id === hoverId ? 1 : 0) - (r.h || 0)) * .15; const big = r.R * (1 + .1 * r.h);
-    for (const p of r.ps) {
-      const z = Math.sqrt(Math.max(0, 1 - p.tx * p.tx - p.ty * p.ty)), wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(p.ty, p.tx) * 3 + time * .9 + r.seed);
-      p.z = -p.tx * sn + z * cs;
-      const amp = focus ? .3 : 1.4, k0 = time * .8 + p.s * 40;
-      const tx = r.x + (p.tx * cs + (z - .67) * sn) * wob * big + Math.sin(k0 + p.ty * 4) * amp, ty = r.y + p.ty * wob * big + Math.cos(k0 * 1.1 + p.tx * 4) * amp;
-      const k = .006 + .014 * p.s; p.vx += (tx - p.x) * k; p.vy += (ty - p.y) * k;
-      const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
-      if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 12 / cam.z ? -.5 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet toward the cursor
-      p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
-    }
-    const maxL = r.R * .45, fade = (dim ? .16 : 1) * (focus ? 1 : .4 + .6 * r.h);
-    for (const [lo, hi, al, lw] of [[0, .45, .1, .5], [.45, .75, .26, .8], [.75, 2, .7, 1.3]]) {
-      ctx.beginPath();
-      for (const p of r.ps) for (const q of [p.n1, p.n2]) { if (!q) continue; const w = Math.min(p.a, q.a);
-        if (w < lo || w >= hi || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > maxL) continue; ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
-      ctx.strokeStyle = `rgba(242,242,238,${al * fade})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
-    }
-    ctx.fillStyle = '#f2f2ee';
-    for (const p of r.ps) { const depth = .55 + .45 * (p.z + 1) / 2, s = (.5 + 1.5 * p.a * p.a) * depth / cam.z;
-      ctx.globalAlpha = (.25 + .75 * p.a) * depth * fade; ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2); }
+    r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
+    const d = dotR(n) * (1 + .35 * r.h);
+    ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.arc(r.x, r.y, d, 0, 7); ctx.fill();
+    if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
+      ctx.strokeStyle = 'rgba(242,242,238,.6)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1 - k; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5 + k * 26, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1;
   }
   requestAnimationFrame(frame);
@@ -996,7 +964,8 @@ function land(word, from){
   fresh(word); orb.fade();
   const n = root(); if (!n || !from) return;
   camAnim?.cancel(); zoomStage(1, 1, 6, 0, 900);   // the map surfaces in place; the word does the travelling
-  flyText(word, from, { x: n.x * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, color: '#f2f2ee', hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
+  const sw = ensureRt(n).el.querySelector('span').offsetWidth;
+  flyText(word, from, { x: (n.x + dotR(n) + 22 + sw / 2) * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, color: '#f2f2ee', hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
 }
 
 // step 3
