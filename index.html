@@ -726,7 +726,7 @@ const TILE = 1400, DUST = [.12, .3, .55].map((f, l) => ({ f, pts: Array.from({ l
 function drawDust(ox, oy){   // screen space; ox/oy shift each layer by its own depth
   for (const { f, pts } of DUST) { for (const [x, y, r, ph] of pts) {
     const sx = (((x + ox * f) % TILE) + TILE) % TILE, sy = (((y + oy * f) % TILE) + TILE) % TILE;
-    ctx.globalAlpha = (.12 + f * .45) * (.75 + .25 * Math.sin(time * .8 + ph));
+    ctx.globalAlpha = .1 + f * .4;
     for (let tx = sx - TILE; tx < W; tx += TILE) for (let ty = sy - TILE; ty < H; ty += TILE) if (tx > -4 && ty > -4) { ctx.fillStyle = '#f2f2ee'; ctx.fillRect(tx, ty, r, r); } } }
   ctx.globalAlpha = 1; }
 function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
@@ -865,8 +865,6 @@ function drawOverview(){
   const order = st.nodes.map(n => [n, pts.get(n.id)]).sort((a, b) => a[1].p - b[1].p);   // far first
   ctx.textBaseline = 'middle';
   for (const [n, q] of order) { const d = Math.max(1.2, dotR(n) * q.p * (1 + e * .3)), fog = Math.min(1, .35 + .65 * q.p * q.p);
-    const g = ctx.createRadialGradient(q.x, q.y, d, q.x, q.y, d * 5); g.addColorStop(0, `rgba(242,242,238,${.18 * fog})`); g.addColorStop(1, 'rgba(242,242,238,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q.x, q.y, d * 5, 0, 7); ctx.fill();
     ctx.globalAlpha = fog; ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.arc(q.x, q.y, d, 0, 7); ctx.fill();
     if (e > .2 && (!n.parent || weight(n) > 0)) { ctx.globalAlpha = fog * e; ctx.font = `${n.parent ? 600 : 800} ${Math.max(10, fontPx(n) * q.p * .8)}px Pretendard, system-ui, sans-serif`; ctx.fillText(n.text, q.x + d + 8, q.y); }
     ctx.globalAlpha = 1; }
@@ -890,8 +888,8 @@ function frame(t){
   const line = (al, w, fn) => { ctx.strokeStyle = 'rgba(242,242,238,' + al + ')'; ctx.lineWidth = w / cam.z; ctx.beginPath(); fn(); ctx.stroke(); };
   const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
   line(st.sel ? .03 : .07, .5, () => live.forEach((a, i) => live.forEach((b, j) => { if (j > i) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } })));
-  for (const lit of [false, true]) { if (lit) { ctx.shadowColor = 'rgba(242,242,238,.8)'; ctx.shadowBlur = 8; } line(lit ? .85 : st.sel ? .14 : .35, lit ? 2 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
-    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } }); ctx.shadowBlur = 0; }
+  for (const lit of [false, true]) { line(lit ? .85 : st.sel ? .14 : .35, lit ? 2 : .8, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+    const a = rt.get(n.parent), b = rt.get(n.id); if (a && b) { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } } }); }
   const fn = byId(fragFor), fr = fn && rt.get(fn.id);
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
@@ -923,8 +921,6 @@ function frame(t){
     const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
     r.h += ((n.id === hoverId ? 1 : 0) - r.h) * .15;
     const d = dotR(n) * (1 + .35 * r.h);
-    if (d > 6 && !dim) { const g = ctx.createRadialGradient(r.x, r.y, d, r.x, r.y, d * 4); g.addColorStop(0, 'rgba(242,242,238,.16)'); g.addColorStop(1, 'rgba(242,242,238,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y, d * 4, 0, 7); ctx.fill(); }
     ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = '#f2f2ee'; ctx.beginPath(); ctx.arc(r.x, r.y, d, 0, 7); ctx.fill();
     if (focus) { const k = (time * .6) % 1;   // the selected word sends out a slow ring
       ctx.strokeStyle = 'rgba(242,242,238,.6)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(r.x, r.y, d + 5, 0, 7); ctx.stroke();
