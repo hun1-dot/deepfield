@@ -481,7 +481,7 @@ function layout(){
   if (st.lay !== 2) { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); st.lay = 2; }
   const DX = 190, DY = 21, rs = roots(); let slot = 0;
   const place = (n, d, col, root) => { const c = kids(n.id); n._c = col; n._root = root; n._leaf = !c.length; n.x = d * DX;
-    const k = n.id === fragFor ? frags.filter(b => !b._q).length : 0, y0 = slot * DY;
+    const k = n.id === fragFor ? frags.length : 0, y0 = slot * DY;
     c.forEach((q, i) => place(q, d + 1, col || PAL[i % PAL.length], root)); if (k && c.length) slot += .4;
     n._fy = slot * DY; slot += k; if (!c.length && !k) slot++;
     n.y = c.length || k ? (y0 + (slot - 1) * DY) / 2 : y0; };
@@ -782,6 +782,11 @@ function spreadFrags(n){
   const ks = kids(n.id), y0 = (n._fy ?? n.y) - n.y;
   fan.forEach((b, i) => { b._fa = 0; b._ay = 0; b._dx = DXT; b._dy = y0 + i * DYT; b.classList.add('fan'); b.classList.remove('flip');
     b.style.setProperty('--ang', '0rad'); b.style.setProperty('--c', n._c || PAL[(ks.length + i) % PAL.length]); });
+  const byQ = {}; rest.forEach(b => (byQ[b._q] ||= []).push(b));
+  for (const q in byQ) { const qb = fan.find(x => x._k === 'ask' && x._w === q), bx0 = qb ? qb._dx : DXT, by0 = qb ? qb._dy : y0;
+    byQ[q].forEach((b, i) => { b._fa = 0; b._ay = 0; b._dx = bx0 + DXT; b._dy = by0 + i * DYT; b.classList.add('fan'); b.classList.remove('flip');
+      b.style.setProperty('--ang', '0rad'); b.style.setProperty('--c', '#999'); }); }
+  rest.length = 0;   // nothing left to push apart
   rest.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
     if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
   const out = (b, o) => { const ox = b._bw + o.w - Math.abs(b._dx - o.x), oy = b._h + o.h - Math.abs(b._dy - o.y);
@@ -1010,7 +1015,7 @@ function frame(t){
     line(.35, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] !== fr.x || from[i][1] !== fr.y) return; const f = on[i]; ctx.moveTo(fr.x, fr.y);
       if (f._fa == null) { ctx.lineTo(x, y); return; } const mx = (fr.x + x) / 2; ctx.bezierCurveTo(mx, fr.y, mx, y, x, y); }));
     ctx.setLineDash([]);
-    line(.5, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] === fr.x && from[i][1] === fr.y) return; ctx.moveTo(from[i][0], from[i][1]); ctx.lineTo(x, y); }));
+    line(.5, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] === fr.x && from[i][1] === fr.y) return; const mx = (from[i][0] + x) / 2; ctx.moveTo(from[i][0], from[i][1]); ctx.bezierCurveTo(mx, from[i][1], mx, y, x, y); }));
     // a new fragment is spelled by its own letters flying in from around it
     on.forEach((f, i) => { if (f._born) return; f._born = 1; const ch = [...(f._w || '').replace(/\s/g, '')]; if (!ch.length || still) return;
       for (let j = 0; j < 9; j++) { const a = Math.random() * 7, r = 80 + Math.random() * 170; motes.push({ f, x: pts[i][0] + Math.cos(a) * r, y: pts[i][1] + Math.sin(a) * r, ch: ch[j % ch.length], t: 0 }); } });
