@@ -225,6 +225,13 @@ input{caret-color:var(--fg)}
 .frag.wait::after{content:"";position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;border:2px dotted #9a9a96;animation:spin 7s linear infinite;pointer-events:none}
 @keyframes spin{to{rotate:1turn}}
 .ghost{position:fixed;z-index:30;pointer-events:none;white-space:nowrap;letter-spacing:-.02em;color:var(--fg);line-height:1.2}
+/* step 1 dot sphere: drawn in the wrap so it sways and leans with the camera */
+#s1{overflow-x:hidden}
+#s1 .wrap{position:relative;padding-top:max(22vh,300px)}
+#orb{position:absolute;left:50%;top:0;width:100vw;height:100vh;translate:-50% 0;pointer-events:none;z-index:-1}
+#s1 .wrap > :not(#orb){transition:opacity .35s var(--ease)}
+#s1.burst .wrap > :not(#orb){opacity:0;pointer-events:none}
+@media (max-width:600px){#s1 .wrap{padding-top:max(16vh,220px)}}
 #s4i{background:#fff}
 #s4i .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
 #s4i h2{font-size:clamp(24px,4.4vw,40px);font-weight:800;letter-spacing:-.03em;max-width:780px}
@@ -246,7 +253,7 @@ input{caret-color:var(--fg)}
 <div id="tray" aria-live="polite"></div>
 <div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
 <div id="toast" role="status"></div>
-<section id="s1" class="screen" aria-label="1 주제"><div class="wrap">
+<section id="s1" class="screen" aria-label="1 주제"><div class="wrap"><canvas id="orb" aria-hidden="true"></canvas>
   <h1 id="t1" aria-label="오늘 뭐 생각해 볼까요?">오늘 뭐 생각해 볼까요?</h1>
   <p class="sub">단어 하나면 돼요. 물건, 장소, 불편한 순간 뭐든.</p>
   <input id="topic" autocomplete="off" placeholder="예: 가로등" aria-label="주제 단어">
@@ -805,10 +812,10 @@ function spot(el){ const rg = document.createRange(); rg.selectNodeContents(el.f
 // draw the text at its landing size, start it scaled to the source; the real target stays hidden until it lands
 function flyText(text, from, to, { ms = 850, delay = 0, weight = 800, hide, land } = {}){
   if (still) return land?.();
-  const g = document.createElement('div'); g.className = 'ghost'; g.textContent = text; g.style.fontSize = to.size + 'px'; g.style.fontWeight = weight;
+  const g = document.createElement('div'); g.className = 'ghost'; g.textContent = text; const base = Math.max(from.size, to.size); g.style.fontSize = base + 'px'; g.style.fontWeight = weight;
   document.body.append(g); const w = g.offsetWidth, h = g.offsetHeight; g.style.left = to.x - w / 2 + 'px'; g.style.top = to.y - h / 2 + 'px';
   if (hide) hide.style.visibility = 'hidden';
-  const a = g.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: from.size / to.size }, { translate: '0 0', scale: 1 }], { duration: ms, delay, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'backwards' });
+  const a = g.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: from.size / base }, { translate: '0 0', scale: to.size / base }], { duration: ms, delay, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'both' });
   a.onfinish = () => { g.remove(); if (hide) hide.style.visibility = ''; land?.(); };
 }
 
@@ -848,19 +855,76 @@ function renderBoards(){
   if (st.nodes.length) row(root()?.text || '지금 판', `지금 판 · 단어 ${st.nodes.length} · 아이디어 ${st.ideas.length}`, () => go(2), true);
   list.forEach((b, i) => row(b.topic, `${when(b.at)} · 단어 ${b.map.nodes.length} · 아이디어 ${(b.map.ideas || []).length}`, () => reopen(i)));
 }
+// step 1: a breathing dot sphere; typing stirs it, Enter bursts it and the dots regroup into your word
+const orb = (() => {
+  const cv = $('#orb'), c = cv.getContext('2d'), small = innerWidth < 600, N = small ? 420 : 900, P = [];
+  let W = 0, H = 0, dpr = 1, R = 100, cx = 0, cy = 0, mode = 'orb', energy = 0, raf = 0, rot = 0, t = 0, S = 0, frames = 0;
+  for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;   // Fibonacci sphere
+    P.push({ ux: Math.cos(a) * r, uy: y, uz: Math.sin(a) * r, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, k: .05 + Math.random() * .08, al: .5, sz: 1.4 }); }
+  function size(){ dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+    R = innerWidth < 600 ? 66 : 96; cx = W / 2; cy = Math.max(R + 20, $('#t1').offsetTop - R - 44); }
+  function draw(){
+    t += .016; rot += .0045 + energy * .02; energy *= .94; frames++;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#1e1e1c';
+    const cr = Math.cos(rot), sr = Math.sin(rot);
+    for (const p of P) {
+      if (mode === 'orb') {
+        const x = p.ux * cr - p.uz * sr, z = p.ux * sr + p.uz * cr, y = p.uy;
+        const n = .07 * Math.sin(3 * p.ux + t * 1.3) * Math.cos(3 * p.uy + t) + .05 * Math.sin(2 * p.uz + t * .7) + energy * (Math.random() - .5) * .14;
+        const rr = R * (1 + n + energy * .05), k = 3 / (3 - z);
+        p.tx = cx + x * rr * k; p.ty = cy + y * rr * k; p.al = .2 + .65 * (z + 1) / 2; p.sz = (small ? 1.3 : 1.6) * k;
+        const f = Math.min(1, p.k * 3); p.x += (p.tx - p.x) * f; p.y += (p.ty - p.y) * f;
+      } else if (mode === 'burst') { p.x += p.vx; p.y += p.vy; p.vx *= .9; p.vy *= .9; p.al = Math.max(.25, p.al * .98); }
+      else { p.x += (p.tx - p.x) * p.k * 1.6; p.y += (p.ty - p.y) * p.k * 1.6; p.al += (.9 - p.al) * .1; p.sz += ((small ? 1.4 : 1.7) - p.sz) * .1; }
+      c.globalAlpha = p.al; c.fillRect(p.x - p.sz / 2, p.y - p.sz / 2, p.sz, p.sz);
+    }
+    raf = requestAnimationFrame(draw);
+  }
+  // where the dots will spell the word: sample a bold rendering of it, one target per dot
+  function spell(word){
+    const o = document.createElement('canvas').getContext('2d'), fam = getComputedStyle(document.body).fontFamily;
+    o.font = `800 100px ${fam}`; S = Math.min(small ? 64 : 112, 100 * W * .84 / Math.max(1, o.measureText(word).width));
+    o.canvas.width = W; o.canvas.height = H; o.font = `800 ${S}px ${fam}`; o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText(word, cx, cy);
+    const d = o.getImageData(0, 0, W, H).data, g = Math.max(2, Math.round(S / 30)), pts = [];
+    for (let y = 0; y < H; y += g) for (let x = 0; x < W; x += g) if (d[(y * W + x) * 4 + 3] > 128) pts.push([x, y]);
+    return pts;
+  }
+  return {
+    start(){ cancelAnimationFrame(raf); size(); mode = 'orb'; $('#s1').classList.remove('burst');
+      for (const p of P) { p.x = Math.random() * W; p.y = Math.random() * H; p.k = .05 + Math.random() * .08; }   // gather in from everywhere
+      if (still) { for (const p of P) p.k = 1; draw(); cancelAnimationFrame(raf); return; }
+      raf = requestAnimationFrame(draw); },
+    stop(){ cancelAnimationFrame(raf); raf = 0; },
+    stir(){ energy = Math.min(1.4, energy + .7); },
+    // burst, regroup into the word, then report where the word sits on screen
+    burst(word, done){
+      $('#s1').classList.add('burst'); mode = 'burst';
+      for (const p of P) { const dx = p.x - cx, dy = p.y - cy, l = Math.hypot(dx, dy) || 1, v = 7 + Math.random() * 13; p.vx = dx / l * v + (Math.random() - .5) * 6; p.vy = dy / l * v + (Math.random() - .5) * 6; }
+      const pts = spell(word);
+      setTimeout(() => { if (!pts.length) return done(null); P.forEach((p, i) => { const q = pts[Math.floor(i * pts.length / N)]; p.tx = q[0]; p.ty = q[1]; p.k = .05 + Math.random() * .07; }); mode = 'word'; }, 380);
+      setTimeout(() => { const r = cv.getBoundingClientRect(), f = r.width / W; done({ x: r.left + cx * f, y: r.top + cy * f, size: S * f }); }, 1500);
+    },
+    fade(){ cv.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = function(){ this.cancel(); orb.stop(); c.clearRect(0, 0, W, H); }; },
+  };
+})();
+addEventListener('resize', () => { if (step === 1) orb.start(); });
+$('#topic').addEventListener('input', () => orb.stir());
 // step 1: the camera leans in toward the field while you type
 { const t = $('#topic'), s1 = $('#s1'), lean = () => { const w = s1.querySelector('.wrap'), r = t.getBoundingClientRect(), b = w.getBoundingClientRect();
     w.style.transformOrigin = `${r.left + r.width / 2 - b.left}px ${r.top + r.height / 2 - b.top}px`; s1.classList.toggle('typing', document.activeElement === t && !!t.value); };
   t.addEventListener('input', lean); t.addEventListener('blur', lean); }
-$('#topic').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || !e.target.value.trim()) return;
-  const t = e.target, word = t.value.trim(), r = t.getBoundingClientRect(), cs = getComputedStyle(t), fs = parseFloat(cs.fontSize);
-  const c = document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
-  const from = { x: r.left + parseFloat(cs.paddingLeft) + c.measureText(word).width / 2, y: r.top + r.height / 2, size: fs };
-  fresh(word); t.value = '';
-  const n = root(); if (!n || still) return;
+let bursting = false;
+$('#topic').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || !e.target.value.trim() || bursting) return;
+  const t = e.target, word = t.value.trim();
+  if (still) { fresh(word); t.value = ''; return; }
+  bursting = true; t.blur(); orb.burst(word, at => { bursting = false; land(word, at); t.value = ''; });
+});
+function land(word, from){
+  fresh(word); orb.fade();
+  const n = root(); if (!n || !from) return;
   camAnim?.cancel(); zoomStage(1, 1, 6, 0, 900);   // the map surfaces in place; the word does the travelling
   flyText(word, from, { x: n.x * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
-});
+}
 
 // step 3
 let mix = [];
@@ -946,7 +1010,8 @@ function go(s){
   else if (s === 2) { camAnim?.cancel(); camAnim = null; }
   $('#go3').style.display = $('#out').style.display = s === 2 ? '' : 'none';
   $('#hint').textContent = HINTS[s];
-  if (s === 1) { renderBoards(); typeIn($('#t1'), '오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); }
+  if (s === 1) { renderBoards(); typeIn($('#t1'), '오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); orb.start(); }
+  else setTimeout(() => step !== 1 && orb.stop(), 1100);   // let it fade out with the screen
   if (s === 2) $('#in').focus();
   if (s === 3) { deselect(); renderS3(); }
   const words = st.picked.map(byId).filter(Boolean).map(n => n.text);
