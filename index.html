@@ -93,7 +93,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-off
 #card p{font-size:13px;color:#3a3a38}
 #card a{color:var(--dim);font-size:12px}
 #drawer{position:fixed;left:28px;bottom:26px;z-index:3;max-width:240px}
-.node .pk{position:absolute;right:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
+.node .pk{position:absolute;z-index:1;right:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
 .node:hover .pk,.node.sel .pk,.node.picked .pk{opacity:1}.node.picked .pk{color:var(--fg);font-weight:800}
 .node.hasmemo span::after{content:"✎";font-size:11px;font-weight:400;color:var(--dim);margin-left:4px}
 #memo{position:fixed;right:28px;bottom:26px;width:300px;z-index:3;opacity:0;pointer-events:none;transition:opacity .3s}
