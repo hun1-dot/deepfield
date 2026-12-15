@@ -272,7 +272,7 @@ input{caret-color:var(--fg)}
 .drawnow:hover{background:#2c2c2a}.drawnow[hidden]{display:none}
 .boot .screen{transition:none!important}
 #s1 li{display:flex;align-items:stretch}#s1 li>button:first-child{flex:1}
-#s1 li .del{flex:none;border:0;border-bottom:1px solid #00000014;border-radius:0;padding:0 10px;color:#9a9a94;font-size:16px;opacity:0;transition:opacity .15s}
+#s1 li .del{flex:none;width:auto;border:0;border-bottom:1px solid #00000014;border-radius:0;padding:0 10px;color:#9a9a94;font-size:16px;opacity:0;transition:opacity .15s}
 #s1 li:hover .del,#s1 li .del:focus-visible{opacity:1}#s1 li .del:hover{color:#d33;background:none}
 @media (hover:none){#s1 li .del{opacity:1}}
 #stage{--bg:#f4f4f6}#stage .node span::before{display:none}
@@ -377,6 +377,21 @@ button:hover{background:#00000010;border-color:#00000055}
 .tag{background:#fafaf8cc}
 #side .note{color:#4a4a46}
 #sel i,#sel .del{background:var(--bg)}
+/* ---------- one system: ink text, one blue for marks, fragments and actions ---------- */
+:root{--blue:#1f1bff}
+#next,.nav.fwd,.drawnow,#timer[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#next:hover,.nav.fwd:hover,.drawnow:hover{background:#0d0acc}
+#next:disabled{background:#1f1bff1f;color:#1f1bff99;border-color:transparent}
+#tray .chips button{background:#fff;color:var(--blue);border-color:#1f1bff55}
+#tray .chips button:hover{border-color:var(--blue)}
+#topic{border-color:var(--blue)}#topic:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1f1bff1f}
+#in:focus{border-color:var(--blue)}
+#path span{color:var(--blue)}
+.node .pk,.node.picked .pk{color:var(--blue)}
+#s1 li.cur button span{color:var(--blue)}
+/* board rows: the name never breaks letter by letter; the meta drops under it when tight */
+#s1 ul{display:block}#s1 li{width:100%}#s1 li>button:first-child{width:auto;min-width:0;flex-wrap:wrap;column-gap:12px;row-gap:2px;align-items:baseline}
+#s1 li>button:first-child span{flex:1 1 8em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -1163,7 +1178,7 @@ const orb = (() => {
     R = Math.min(W * .46, H * .4); cx = W / 2; cy = H / 2; }
   function draw(){
     t += .016; rot += .0045 + energy * .02; energy *= .94; frames++;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#141414'; c.font = `500 10px ${FAM}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#1f1bff'; c.font = `500 10px ${FAM}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     const tw = .5 + .55 * Math.sin(rot * .5), cr = Math.cos(tw), sr = Math.sin(tw);   // sways, never goes edge-on
     for (const p of P) {
       if (mode === 'orb') {
