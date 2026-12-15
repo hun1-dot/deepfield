@@ -414,7 +414,7 @@ body.dark #weave input,body.dark #memo textarea,body.dark #duo input{background:
 #stage .frag.fan.wait::after{display:none}
 #stage .node.mid span{color:#a3a39d}#stage .node.flip .lab,#stage .node.flip.sel .lab{transform:translate(calc(-100% - var(--d,4px) - 6px),-50%)}
 #stage .node .lab .pk,#stage .node .lab span[data-m]::after{display:none}
-#stage .node.mid.sel span,#stage .node.mid:hover span{color:#fff}
+#stage .node.mid.sel span,#stage .node.mid:hover span{color:#000}
 /* map: reference tree look */
 #stage{--bg:#fff}
 #stage .node span{color:#222;font-weight:400;text-shadow:0 0 3px #fff,0 0 3px #fff}
@@ -481,7 +481,10 @@ function layout(){
   if (st.lay !== 2) { st.nodes.forEach(n => { delete n.ox; delete n.oy; }); st.lay = 2; }
   const DX = 190, DY = 21, rs = roots(); let slot = 0;
   const place = (n, d, col, root) => { const c = kids(n.id); n._c = col; n._root = root; n._leaf = !c.length; n.x = d * DX;
-    if (!c.length) n.y = slot++ * DY; else { c.forEach((k, i) => place(k, d + 1, col || PAL[i % PAL.length], root)); n.y = (c[0].y + c[c.length - 1].y) / 2; } };
+    const k = n.id === fragFor ? frags.filter(b => !b._q).length : 0, y0 = slot * DY;
+    c.forEach((q, i) => place(q, d + 1, col || PAL[i % PAL.length], root)); if (k && c.length) slot += .4;
+    n._fy = slot * DY; slot += k; if (!c.length && !k) slot++;
+    n.y = c.length || k ? (y0 + (slot - 1) * DY) / 2 : y0; };
   rs.forEach((r, ri) => { if (ri) slot += 2; const s0 = slot; place(r, 0, null, r.id); r._c = null;
     if (slot === s0) slot++; });   // a lone topic still takes a row
   // hand-moved words keep their offset, and carry their branches with them
@@ -759,11 +762,11 @@ function addFrags(n, items){
       if (k === 'ask') { openAsk(n, b); return; }
       if (k === 'own') { lens = q; $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); render(); $('#in').focus(); return; } // write your own answer: the question becomes the lens for the next typed branch
       b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, k === 'ans' ? q : lens, { x: n.x + b._dx, y: n.y + b._dy });
-      setTimeout(() => { if (fragFor === n.id) { spreadFrags(n); updateFrags(); } }, 80); };   // the rest step aside for the new branch
+      setTimeout(() => { if (fragFor === n.id) { render(); spreadFrags(n); updateFrags(); } }, 80); };   // the rest step aside for the new branch
     $('#world').appendChild(b); frags.push(b);
   });
   frags.sort((a, b) => ORDER[a._k] - ORDER[b._k]);
-  spreadFrags(n);
+  render(); spreadFrags(n);
   requestAnimationFrame(() => requestAnimationFrame(updateFrags));
 }
 // network layout: new fragments scatter around the word (right-biased, the parent sits left), then relax:
@@ -776,7 +779,7 @@ function spreadFrags(n){
   const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect(), $('#trail').childElementCount && $('#path').getBoundingClientRect()];
   for (const q of boxes) if (q) { const a = toW(q.left - 12, q.top - 12), b = toW(q.right + 12, q.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
   const fan = frags.filter(b => !b._q), rest = frags.filter(b => b._q), C = 2 * Math.PI;
-  const ks = kids(n.id), y0 = ks.length ? ks[ks.length - 1].y - n.y + DYT * 1.4 : -(fan.length - 1) / 2 * DYT;   // shortcut: can overlap the next sibling's branch when the word already has children; fine for a demo
+  const ks = kids(n.id), y0 = (n._fy ?? n.y) - n.y;
   fan.forEach((b, i) => { b._fa = 0; b._ay = 0; b._dx = DXT; b._dy = y0 + i * DYT; b.classList.add('fan'); b.classList.remove('flip');
     b.style.setProperty('--ang', '0rad'); b.style.setProperty('--c', n._c || PAL[(ks.length + i) % PAL.length]); });
   rest.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
@@ -793,7 +796,7 @@ function spreadFrags(n){
 }
 function updateFrags(){ const n = byId(fragFor), full = n && kids(n.id).length >= MAX;
   frags.forEach(f => { if (n) { f.style.left = (n.x + f._dx) + 'px'; f.style.top = (n.y + f._dy) + 'px'; } f.classList.toggle('on', !full); f.disabled = full; }); }
-function clearFrags(){ fragTok++; frags.forEach(f => { f.classList.remove('on'); setTimeout(() => f.remove(), 400); }); frags = []; fragFor = null; }
+function clearFrags(){ fragTok++; frags.forEach(f => { f.classList.remove('on'); setTimeout(() => f.remove(), 400); }); const had = fragFor; frags = []; fragFor = null; if (had) layout(); }   // close the rows they held
 
 // the current word's Wikipedia summary, as the last part of the path card
 async function showCard(n){
