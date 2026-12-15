@@ -271,6 +271,18 @@ input{caret-color:var(--fg)}
 .drawnow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:13px 16px;border-radius:12px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;font-size:15px;animation:rise .35s var(--ease)}
 .drawnow:hover{background:#d8d8d3}.drawnow[hidden]{display:none}
 .boot .screen{transition:none!important}
+.node .wv{position:absolute;left:100%;margin-left:20px;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
+.node:hover .wv,.node.sel .wv{opacity:1}.node .wv:hover,.node .x:hover{color:var(--fg)}
+.touch .node .wv{font-size:21px;padding:6px 10px;margin-left:34px}
+.weaving .node span{outline:1px dashed #ffffff38;outline-offset:2px;border-radius:6px}
+#weave{position:fixed;left:-999px;z-index:4;translate:-14px -50%;width:280px;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;opacity:0;pointer-events:none;scale:.96;transform-origin:left center;transition:opacity .25s,scale .25s}
+#weave.on{opacity:1;pointer-events:auto;scale:1}
+#weave>small{font-size:11.5px;color:var(--dim)}#weave .q{font-size:13px;margin:4px 0 8px;color:#c8c8c2}
+#weave input{width:100%;font:inherit;font-size:14px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+#weave .go{margin-top:8px;width:100%;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600;display:flex;justify-content:space-between;align-items:center}
+#weave .go small{opacity:.6;font-size:11px}#weave .go[hidden]{display:none}
+@media (max-width:600px){#weave{width:min(260px,calc(100vw - 40px))}}
+#aikey{position:fixed;right:20px;bottom:18px;font-size:12px;padding:6px 12px;color:var(--dim);background:none}
 .nav{position:fixed;top:14px;z-index:6;padding:8px 14px}.nav.back{left:24px}.nav.fwd{right:24px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
 .nav.fwd:hover{background:#d8d8d3}.nav[hidden]{display:none}
 @media (max-width:600px){.nav{top:10px}.nav.back{left:12px}.nav.fwd{right:12px}}
@@ -341,12 +353,13 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
 </div>
 <div id="memo"><textarea id="memoIn" aria-label="메모" placeholder="이 단어 메모 — 떠오른 생각을 그냥 적어두세요"></textarea></div>
 <div id="tray" aria-live="polite"></div>
+<div id="weave" role="dialog" aria-label="두 단어 엮기"><small></small><p class="q"></p><input aria-label="한 줄 아이디어" autocomplete="off"><button class="go" hidden>이걸로 그리기 → <small>Enter</small></button></div>
 <div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
 <div id="toast" role="status"></div>
 <section id="s1" class="screen" aria-label="1 주제"><div class="wrap"><canvas id="orb" aria-hidden="true"></canvas>
   <input id="topic" autocomplete="off" placeholder="오늘 뭐 생각해 볼까요?" aria-label="오늘 뭐 생각해 볼까요? 단어 하나면 돼요">
   <div id="boards"></div>
-</div></section>
+</div><button id="aikey"></button></section>
 <section id="s3" class="screen" aria-label="3 합치기"><div class="wrap">
   <h2>담은 단어 — 두 개를 골라 합쳐 보세요</h2>
   <div id="cards"></div>
@@ -395,7 +408,7 @@ function render(){
   for (const n of st.nodes) {
     let el = world.querySelector(`.node[data-id="${n.id}"]`);
     if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
-      el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button></div>';
+      el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button><button class="wv" title="다른 단어와 엮기" aria-label="엮기">⤳</button></div>';
       if (booted) el.classList.add('born'); world.appendChild(el); }
     const r = ensureRt(n); el.style.setProperty('--r', dotR(n) + 12 + 'px'); el.style.setProperty('--d', dotR(n) + 'px'); r.el = el;
     const sp = el.querySelector('span'); if (sp) sp.textContent = n.text;   // no span while its name is being edited
@@ -564,7 +577,18 @@ let nextGenAt = 0, genWaitUntil = 0;   // free tier: 1 reply per 45 s per IP
 // the waiting fragment counts down while we hold back for the rate limit
 setInterval(() => { const f = frags.find(f => f._k === 'wait'), s = Math.ceil((genWaitUntil - Date.now()) / 1000);
   if (f) f.querySelector('span').textContent = s > 0 ? `떠올리는 중… ${s}초` : '떠올리는 중…'; }, 500);
+const AIKEY = 'deepfield.aikey', AIMODEL = 'claude-haiku-5-5';
+// shortcut: the key lives in this browser's localStorage and goes straight to the API, fine on the demo laptop; for a public launch, move it behind a small proxy
+async function claudeText(prompt){
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { 'content-type': 'application/json', 'x-api-key': localStorage.getItem(AIKEY), 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: AIMODEL, max_tokens: 2000, output_config: { effort: 'low' }, messages: [{ role: 'user', content: prompt }] }) });
+  if (!r.ok) throw new Error('claude ' + r.status);
+  const j = await r.json(); if (j.stop_reason === 'refusal') throw new Error('refusal');
+  return j.content.filter(b => b.type === 'text').map(b => b.text).join('\n');
+}
 async function genFetch(prompt, id){
+  if (localStorage.getItem(AIKEY)) try { return await claudeText(prompt); } catch (e) { console.warn('claude', e.message); }   // falls back to the free service
   for (let tries = 0; tries < 3; tries++) {
     const wait = nextGenAt - Date.now();
     if (wait > 0) { genWaitUntil = nextGenAt; await new Promise(ok => setTimeout(ok, wait)); genWaitUntil = 0; }
@@ -720,13 +744,25 @@ const ends = x => { const find = (id, t) => byId(id) || st.nodes.find(n => n.tex
 // its spot: off to one side of the line between its words; more ideas on the same pair stack outward
 function ideaPos(x, live){
   const e = ends(x); if (!e) return null; const [a, b] = live ? e.map(n => rt.get(n.id) || n) : e;
-  const k = st.ideas.filter(y => { const f = ends(y); return f && f[0] === e[0] && f[1] === e[1]; }).indexOf(x);
+  const same = st.ideas.filter(y => { const f = ends(y); return f && f[0] === e[0] && f[1] === e[1]; }); let k = same.indexOf(x); if (k < 0) k = same.length;
   const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1, off = 70 + k * 46, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
   // the side that faces away from the root, where the map is open
   const R = root(), rr = R && (live ? rt.get(R.id) || R : R), sg = rr && ((-dy) * (mx - rr.x) + dx * (my - rr.y)) < 0 ? -1 : 1;
   return { x: mx - sg * dy / l * off, y: my + sg * dx / l * off, a, b, ai: e[0].id, bi: e[1].id };
 }
 const ideaEls = new Map();
+const weave = { from: null, to: null, tmp: null, made: null };
+function weaveStart(id){ weaveEnd(); weave.from = id; stage.classList.add('weaving'); $('#hint').textContent = '엮을 단어를 누르세요 — 다른 줄기의 단어도 돼요 · Esc 취소'; }
+function weaveEnd(){ const was = weave.from; weave.from = weave.to = weave.tmp = weave.made = null; stage.classList.remove('weaving'); $('#weave').classList.remove('on');
+  if (was && step === 2) $('#hint').textContent = HINTS[2]; }
+function weaveTo(id){
+  const A = byId(weave.from), B = byId(id); weave.to = id; stage.classList.remove('weaving'); weave.tmp = { aId: A.id, bId: B.id, a: A.text, b: B.text };
+  const w = $('#weave'), asks = [`${A.text}의 핵심을 ${B.text}에 옮기면?`, `${jo(A.text, '과', '와')} ${jo(B.text, '이', '가')} 한 장면에 있다면?`, `${A.text}의 약점을 ${jo(B.text, '이', '가')} 메운다면?`];
+  w.querySelector('small').textContent = `${A.text} × ${B.text}`; w.querySelector('.q').textContent = asks[Math.floor(Math.random() * asks.length)];
+  const inp = w.querySelector('input'); inp.value = ''; inp.placeholder = '한 줄 아이디어 → Enter'; w.querySelector('.go').hidden = true;
+  w.classList.add('on'); $('#hint').textContent = ''; const p = ideaPos(weave.tmp, false); if (p) centerOn(p); setTimeout(() => inp.focus(), 60);
+}
+function drawWoven(){ const id = weave.made, i = st.ideas.findIndex(y => y.id === id), el = ideaEls.get(id)?.querySelector('p'); weaveEnd(); if (i >= 0) toSketch(i, el); }
 function renderIdeaDots(){
   const w = $('#world'), keep = new Set();
   for (const x of st.ideas) { if (!x.id || !ends(x)) continue; keep.add(x.id);
@@ -770,6 +806,13 @@ function frame(t){
       .forEach(([j]) => { ctx.moveTo(x, y); ctx.lineTo(pts[j][0], pts[j][1]); })));
     ctx.fillStyle = 'rgba(242,242,238,.55)'; ctx.beginPath(); pts.forEach(([x, y]) => { ctx.moveTo(x + 2, y); ctx.arc(x, y, 2, 0, 7); }); ctx.fill();
   }
+  if (weave.from) { const a = rt.get(weave.from) || byId(weave.from), b = weave.to ? rt.get(weave.to) || byId(weave.to) : mouse;
+    if (a && b) { ctx.setLineDash([4 / cam.z, 5 / cam.z]); line(.75, 1.2, () => { ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); }); ctx.setLineDash([]); }
+    const p = weave.tmp && ideaPos(weave.tmp, true), w = $('#weave');
+    // once an idea is written, the panel steps aside so its line stays readable
+    const made = weave.made && ideaEls.get(weave.made), mp = made && ideaPos(st.ideas.find(y => y.id === weave.made), true), q = mp || p;
+    if (q) { w.style.left = q.x * cam.z + cam.x + (made ? made.querySelector('.lab2').offsetWidth + 34 : 0) + 'px'; w.style.top = q.y * cam.z + cam.y + 'px'; }
+    if (p) { ctx.strokeStyle = '#f2f2ee'; ctx.globalAlpha = .5; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; } }
   for (const x of st.ideas) {
     const p = ideaPos(x, true), el = ideaEls.get(x.id); if (!p) continue;
     const dim = st.sel && !litPath.has(p.ai) && !litPath.has(p.bi);
@@ -806,6 +849,8 @@ $('#in').addEventListener('keydown', e => {
   if (lens) { lens = null; $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); render(); } // a lens tags one branch, not every one after it
 });
 $('#world').addEventListener('click', e => {
+  const wv = e.target.closest('.wv'); if (wv) { e.stopPropagation(); weaveStart(wv.closest('.node').dataset.id); return; }
+  if (weave.from && !weave.to) { const to = e.target.closest('.node'); if (to && to.dataset.id !== weave.from) { e.stopPropagation(); weaveTo(to.dataset.id); return; } }
   const idea = e.target.closest('.idea'); if (idea) { e.stopPropagation(); const i = st.ideas.findIndex(y => y.id === idea.dataset.id); if (i >= 0) toSketch(i, idea.querySelector('p')); return; }
   const x = e.target.closest('.x'), el = e.target.closest('.node');
   if (x) { e.stopPropagation(); drop(el.dataset.id); return; }
@@ -824,7 +869,7 @@ $('#world').addEventListener('dblclick', e => {
 $('#world').addEventListener('keydown', e => { const el = e.target.closest('.node'); if (!el || e.target.tagName === 'INPUT') return;
   if (e.key === 'Enter') select(el.dataset.id); if (e.key === 'Delete') drop(el.dataset.id); });
 $('#drawer').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) restore(+b.dataset.i); };
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#duo').classList.contains('on')) { $('#duo').classList.remove('on'); return; } if (!/INPUT|TEXTAREA/.test(e.target.tagName)) deselect(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (weave.from) { weaveEnd(); return; } if ($('#duo').classList.contains('on')) { $('#duo').classList.remove('on'); return; } if (!/INPUT|TEXTAREA/.test(e.target.tagName)) deselect(); });
 $('#copy').onclick = async () => {
   if (!st.nodes.length) return;
   const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + (n.lens ? `[${n.lens}] ` : '') + n.text + (n.memo ? ' — ' + n.memo.replace(/\s+/g, ' ') : '')); kids(n.id).forEach(k => walk(k, d + 1)); };
@@ -846,16 +891,16 @@ addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fi
 const lift = e => { if (!fingers.delete(e.pointerId)) return; if (pinch && !fingers.size) { pinch = null; justDragged = true; setTimeout(() => justDragged = false, 0); } };   // the lift after a pinch is not a tap
 addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true);
 console.assert((() => { const p = { mx: 100, my: 50, x: 20, y: 10, z: 1 }, z = 2, wx = (p.mx - p.x) / p.z; return p.mx - wx * z === -60; })(), 'pinch self-check');
-stage.addEventListener('pointerdown', e => { if (pinch || e.target.closest('.node,.frag,.idea')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
+stage.addEventListener('pointerdown', e => { if (pinch || e.target.closest('.node,.frag,.idea,#weave')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
 stage.addEventListener('pointercancel', () => { pan = null; stage.classList.remove('drag'); });
 stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan || e.pointerId !== pan.id) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
-stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
+stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && weave.from) weaveEnd(); else if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
 // drag a word to move it (and its branches) anywhere
 let drag = null, justDragged = false, hoverId = null;
 $('#world').addEventListener('pointerover', e => { hoverId = e.target.closest('.node')?.dataset.id || null; });
 $('#world').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.node')) hoverId = null; });
 $('#world').addEventListener('pointerdown', e => {
-  const el = e.target.closest('.node'); if (pinch || !el || e.target.closest('.x,.pk,input')) return;
+  const el = e.target.closest('.node'); if (pinch || !el || e.target.closest('.x,.pk,.wv,input')) return;
   const n = byId(el.dataset.id); drag = { id: n.id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
 });
 addEventListener('pointermove', e => {
@@ -914,7 +959,7 @@ function flyText(text, from, to, { ms = 850, delay = 0, weight = 800, hide, land
 
 // ---------- flow: 1 topic → 2 pull words → 3 combine → 4 sketch (sketch.html) ----------
 const BOARDS = 'deepfield.boards.v1', SK = 'deepfield.sketch.v1';
-const HINTS = { 1: '', 2: '단어를 눌러 펼치고, 걸리는 건 ＋로 담아요', 3: '두 개를 골라 한 줄 아이디어로' };
+const HINTS = { 1: '', 2: '단어를 눌러 펼치고, 걸리는 건 ＋로 담고, ⤳로 다른 단어와 엮어요', 3: '두 개를 골라 한 줄 아이디어로' };
 let step = 0;
 const boards = () => { try { return JSON.parse(localStorage.getItem(BOARDS) || '[]'); } catch (e) { return []; } };
 const clean = () => ({ ...st, sel: null, nodes: st.nodes.map(({ _el, ...n }) => n) });
@@ -1073,6 +1118,15 @@ function renderIdeas(){
 }
 $('#back2').onclick = () => go(2);
 $('#draw3').onclick = () => { const i = Math.max(0, st.ideas.findIndex(x => x.star)); if (st.ideas[i]) toSketch(i); };
+$('#weave input').addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing) return;
+  if (e.key === 'Escape') return weaveEnd(); if (e.key !== 'Enter') return;
+  const v = e.target.value.trim();
+  if (v) { const t = weave.tmp, x = { id: uid(), ...t, text: v, star: true }; st.ideas.unshift(x); [t.aId, t.bId].forEach(i => st.picked.includes(i) || st.picked.push(i));
+    weave.made = x.id; e.target.value = ''; e.target.placeholder = '하나 더 써도 돼요'; $('#weave .go').hidden = false; render(); save();
+    const el = ideaEls.get(x.id); if (el) pulse(el, 1.15); return; }
+  if (weave.made) drawWoven();   // Enter on an empty line: draw the one just written
+});
+$('#weave .go').onclick = drawWoven;
 function toSketch(i, fromEl){
   const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2'), sp = h2.querySelector('span'), line = fromEl || $('#ideas').children[i]?.querySelector('p span');
   const url = 'sketch.html?id=' + encodeURIComponent(x?.id || '') + '&i=' + i;
@@ -1118,13 +1172,16 @@ function go(s){
   $('#hint').textContent = HINTS[s];
   if (s === 1) { renderBoards(); askIn('오늘 뭐 생각해 볼까요?'); setTimeout(() => $('#topic').focus(), 50); orb.start(); }
   else setTimeout(() => step !== 1 && orb.stop(), 1100);   // let it fade out with the screen
-  if (s === 2) { renderIdeaDots(); $('#in').focus(); }
+  if (s === 2) { renderIdeaDots(); $('#in').focus(); } else if (weave.from) weaveEnd();
   if (s === 3) { deselect(); renderS3(); }
   const words = st.picked.map(byId).filter(Boolean).map(n => n.text);
   if (flyOut) cardEls().forEach((el, i) => flyOut[i] && flyText(words[i], { ...flyOut[i], size: 13 }, spot(el), { delay: i * 55, hide: el, land: i === words.length - 1 ? () => knock($('#s3 .wrap'), 3) : null }));
   if (flyBack) chips().forEach((el, i) => flyBack[i] && flyText(words[i], flyBack[i], spot(el), { delay: i * 45, weight: 500, hide: el }));
 }
 $('#out').onclick = () => go(1);
+const aiLabel = () => $('#aikey').textContent = localStorage.getItem(AIKEY) ? 'AI · Claude Haiku 연결됨' : 'AI 연결하면 더 빨라요';
+aiLabel(); $('#aikey').onclick = () => { const k = prompt('Anthropic API 키를 넣어 주세요. 이 브라우저에만 저장돼요. 비우고 확인하면 연결을 끊어요.', ''); if (k === null) return;
+  k.trim() ? localStorage.setItem(AIKEY, k.trim()) : localStorage.removeItem(AIKEY); for (const k2 in genCache) delete genCache[k2]; aiLabel(); };
 
 st.ideas.forEach(x => x.id ||= uid());
 render();
