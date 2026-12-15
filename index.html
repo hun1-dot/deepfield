@@ -404,6 +404,14 @@ body.dark #next:hover{background:#fff}body.dark #next:disabled{background:#fffff
 body.dark .node .pk,body.dark .node.picked .pk{color:#fff}
 body.dark #weave,body.dark #duo,body.dark #memo,body.dark #drawer{background:var(--panel);color:var(--fg);border-color:var(--line)}
 body.dark #weave input,body.dark #memo textarea,body.dark #duo input{background:#0b0b0d;color:#eee;border-color:#ffffff26}
+/* suggestions as faint leaves: hollow dot in the branch colour, label running outward */
+#stage .frag.fan{width:0;height:0;padding:0;border:0;border-radius:0;transform:none}
+#stage .frag.fan::before{display:block;content:"";position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--c);box-sizing:border-box;background:#0b0b0d}
+#stage .frag.fan span{position:absolute;left:0;top:0;transform-origin:0 0;transform:rotate(var(--ang,0rad)) translate(9px,-50%);font-size:12px;color:#9a9a94}
+#stage .frag.fan.flip span{transform:rotate(var(--ang,0rad)) translate(calc(-100% - 9px),-50%)}
+#stage .frag.fan:hover span{color:#fff}#stage .frag.fan:hover::before{background:var(--c)}
+#stage .frag.fan.ask span{color:#d8d8d2;font-size:12px}#stage .frag.fan.wait span{color:#6a6a66}
+#stage .frag.fan.wait::after{display:none}
 </style>
 </head>
 <body>
@@ -760,12 +768,19 @@ function spreadFrags(n){
   const obs = st.nodes.map(m => m.id === n.id ? { x: 0, y: 14, w: R + 30, h: R + 34 } : { x: m.x - n.x + 55, y: m.y - n.y, w: 85, h: 24 });   // labels sit to the right of their dot
   const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect(), $('#trail').childElementCount && $('#path').getBoundingClientRect()];
   for (const q of boxes) if (q) { const a = toW(q.left - 12, q.top - 12), b = toW(q.right + 12, q.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
-  frags.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
+  const fan = frags.filter(b => !b._q), rest = frags.filter(b => b._q), C = 2 * Math.PI;
+  const a0 = n._a == null ? 0 : n._a, r0 = n._rr || 0, FR = r0 + (n.parent ? 125 : 150) + (kids(n.id).length ? 115 : 0);
+  const step = n.parent ? Math.min(.22, 30 / FR) : C / Math.max(1, fan.length), bx = Math.sin(a0) * r0, by = -Math.cos(a0) * r0;
+  fan.forEach((b, i) => { const a = n.parent ? a0 + (i - (fan.length - 1) / 2) * step : (i + .5) * step; b._fa = a; b._ay = 0;
+    b._dx = Math.sin(a) * FR - bx; b._dy = -Math.cos(a) * FR - by;   // from the topic's centre, relative to this word
+    const th = a - Math.PI / 2, left = Math.cos(th) < -1e-6; b.classList.add('fan'); b.classList.toggle('flip', left);
+    b.style.setProperty('--ang', (left ? th + Math.PI : th) + 'rad'); b.style.setProperty('--c', n._c || '#f2f2ee'); });
+  rest.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
     if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
   const out = (b, o) => { const ox = b._bw + o.w - Math.abs(b._dx - o.x), oy = b._h + o.h - Math.abs(b._dy - o.y);
     if (ox <= 0 || oy <= 0) return; if (ox < oy) b._dx += Math.sign(b._dx - o.x || 1) * ox; else b._dy += Math.sign(b._dy - o.y || 1) * oy; };
-  for (let it = 0; it < 150; it++) frags.forEach((a, i) => {
-    for (let j = i + 1; j < frags.length; j++) { const b = frags[j], ox = a._bw + b._bw - Math.abs(a._dx - b._dx), oy = a._h + b._h - Math.abs(a._dy - b._dy);
+  for (let it = 0; it < 150; it++) rest.forEach((a, i) => {
+    for (let j = i + 1; j < rest.length; j++) { const b = rest[j], ox = a._bw + b._bw - Math.abs(a._dx - b._dx), oy = a._h + b._h - Math.abs(a._dy - b._dy);
       if (ox <= 0 || oy <= 0) continue;
       if (ox < oy) { const d = Math.sign(b._dx - a._dx || 1) * ox / 2; a._dx -= d; b._dx += d; } else { const d = Math.sign(b._dy - a._dy || 1) * oy / 2; a._dy -= d; b._dy += d; } }
     obs.forEach(o => out(a, o));
@@ -985,7 +1000,11 @@ function frame(t){
   if (fr) {
     const on = frags.filter(f => f.classList.contains('on') && f._dx != null), pts = on.map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
     const from = on.map(f => { const o = f._q && on.find(x => x._k === 'ask' && x._w === f._q); return o ? [fn.x + o._dx, fn.y + o._dy + o._ay] : [fr.x, fr.y]; });
-    line(.28, .7, () => pts.forEach(([x, y], i) => { if (from[i][0] !== fr.x || from[i][1] !== fr.y) return; ctx.moveTo(fr.x, fr.y); ctx.lineTo(x, y); }));
+    ctx.setLineDash([4 / cam.z, 4 / cam.z]);
+    line(.35, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] !== fr.x || from[i][1] !== fr.y) return; const f = on[i]; ctx.moveTo(fr.x, fr.y);
+      if (f._fa == null) { ctx.lineTo(x, y); return; } const h = Math.hypot(x - fr.x, y - fr.y) / 2, pa = fn._a == null ? f._fa : fn._a;
+      ctx.bezierCurveTo(fr.x + Math.sin(pa) * h, fr.y - Math.cos(pa) * h, x - Math.sin(f._fa) * h, y + Math.cos(f._fa) * h, x, y); }));
+    ctx.setLineDash([]);
     line(.5, .8, () => pts.forEach(([x, y], i) => { if (from[i][0] === fr.x && from[i][1] === fr.y) return; ctx.moveTo(from[i][0], from[i][1]); ctx.lineTo(x, y); }));
     // a new fragment is spelled by its own letters flying in from around it
     on.forEach((f, i) => { if (f._born) return; f._born = 1; const ch = [...(f._w || '').replace(/\s/g, '')]; if (!ch.length || still) return;
