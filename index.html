@@ -219,6 +219,9 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
 #stage.punch{scale:1.04}
 .typed::after{content:"";display:inline-block;width:3px;height:.85em;background:currentColor;margin-left:5px;vertical-align:-.06em;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
+/* the real caret wins: the swaying stops while you type, and the title's fake cursor goes once it has typed */
+#s1 .wrap:focus-within,#s3 .wrap:focus-within{animation-play-state:paused}
+input{caret-color:var(--fg)}
 .frag.wait::after{content:"";position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border-radius:50%;border:2px dotted #9a9a96;animation:spin 7s linear infinite;pointer-events:none}
 @keyframes spin{to{rotate:1turn}}
 .ghost{position:fixed;z-index:30;pointer-events:none;white-space:nowrap;letter-spacing:-.02em;color:var(--fg);line-height:1.2}
@@ -247,7 +250,6 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
   <h1 id="t1" aria-label="오늘 뭐 생각해 볼까요?">오늘 뭐 생각해 볼까요?</h1>
   <p class="sub">단어 하나면 돼요. 물건, 장소, 불편한 순간 뭐든.</p>
   <input id="topic" autocomplete="off" placeholder="예: 가로등" aria-label="주제 단어">
-  <div class="flow"><span>1 주제</span><span>2 몰입해서 단어 뽑기</span><span>3 좋은 것끼리 합치기</span><span>4 간단히 그리기</span></div>
   <div id="boards"></div>
 </div></section>
 <section id="s3" class="screen" aria-label="3 합치기"><div class="wrap">
@@ -791,8 +793,8 @@ function zoomStage(from, to, blurFrom, blurTo, ms = 1000){ if (still) return; ca
   camAnim = $('#stage').animate([{ scale: from, filter: `blur(${blurFrom}px)`, opacity: blurFrom ? .4 : 1 }, { scale: to, filter: `blur(${blurTo}px)`, opacity: blurTo ? .4 : 1 }], { duration: ms, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' }); }
 function typeIn(el, text, ms = 55){
   clearInterval(el._ti); el.classList.add('typed');
-  if (still) { el.textContent = text; return; }
-  let i = 0; el.textContent = ''; el._ti = setInterval(() => { el.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(el._ti); }, ms);
+  if (still) { el.textContent = text; el.classList.remove('typed'); return; }
+  let i = 0; el.textContent = ''; el._ti = setInterval(() => { el.textContent = text.slice(0, ++i); if (i >= text.length) { clearInterval(el._ti); setTimeout(() => el.classList.remove('typed'), 900); } }, ms);
 }
 
 // ---------- morph: a word leaves one screen and lands as part of the next ----------
