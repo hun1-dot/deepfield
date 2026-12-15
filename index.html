@@ -232,6 +232,17 @@ input{caret-color:var(--fg)}
 #s1 .wrap > :not(#orb){transition:opacity .35s var(--ease)}
 #s1.burst .wrap > :not(#orb){opacity:0;pointer-events:none}
 @media (max-width:600px){#s1 .wrap{padding-top:max(16vh,220px)}}
+/* step 1 is the dark room: white dots, white words */
+#s1{background:#0c0c0b;color:#f2f2ee;color-scheme:dark}
+#s1 p.sub{color:#8d8d87}
+#topic{background:transparent;color:#f2f2ee;border-color:#f2f2ee66;caret-color:#f2f2ee;transition:border-color .3s}
+#topic:focus{border-color:#f2f2ee}
+#topic::placeholder{color:#5c5c58}
+#s1 h2{color:#8d8d87}
+#s1 li button{color:#d8d8d3;border-bottom-color:#ffffff14}
+#s1 li button:hover{background:#ffffff0a}
+#s1 li small{color:#77776f}
+#s1 li.cur button{color:#fff}
 /* the walked path as a card, top left */
 #path{left:24px;top:64px;transform:none;max-width:240px;display:block;white-space:normal;overflow:visible;background:#fffffff2;border:1px solid var(--line);border-radius:14px;padding:6px 14px;z-index:4}
 #path:has(#trail:empty){display:none}
@@ -835,12 +846,12 @@ function spot(el){ const rg = document.createRange(); rg.selectNodeContents(el.f
   const r = rg.getBoundingClientRect(), sc = el.closest('.screen'), k = sc ? parseFloat(getComputedStyle(sc).scale) || 1 : 1;
   return { x: innerWidth / 2 + (r.left + r.width / 2 - innerWidth / 2) / k, y: innerHeight / 2 + (r.top + r.height / 2 - innerHeight / 2) / k, size: parseFloat(getComputedStyle(el).fontSize) }; }
 // draw the text at its landing size, start it scaled to the source; the real target stays hidden until it lands
-function flyText(text, from, to, { ms = 850, delay = 0, weight = 800, hide, land } = {}){
+function flyText(text, from, to, { ms = 850, delay = 0, weight = 800, hide, land, color } = {}){
   if (still) return land?.();
   const g = document.createElement('div'); g.className = 'ghost'; g.textContent = text; const base = Math.max(from.size, to.size); g.style.fontSize = base + 'px'; g.style.fontWeight = weight;
   document.body.append(g); const w = g.offsetWidth, h = g.offsetHeight; g.style.left = to.x - w / 2 + 'px'; g.style.top = to.y - h / 2 + 'px';
   if (hide) hide.style.visibility = 'hidden';
-  const a = g.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: from.size / base }, { translate: '0 0', scale: to.size / base }], { duration: ms, delay, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'both' });
+  const a = g.animate([{ translate: `${from.x - to.x}px ${from.y - to.y}px`, scale: from.size / base, ...(color && { color }) }, { translate: '0 0', scale: to.size / base }], { duration: ms, delay, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'both' });
   a.onfinish = () => { g.remove(); if (hide) hide.style.visibility = ''; land?.(); };
 }
 
@@ -890,7 +901,7 @@ const orb = (() => {
     R = innerWidth < 600 ? 66 : 96; cx = W / 2; cy = Math.max(R + 20, $('#t1').offsetTop - R - 44); }
   function draw(){
     t += .016; rot += .0045 + energy * .02; energy *= .94; frames++;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#1e1e1c';
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.fillStyle = '#f2f2ee';
     const cr = Math.cos(rot), sr = Math.sin(rot);
     for (const p of P) {
       if (mode === 'orb') {
@@ -948,7 +959,7 @@ function land(word, from){
   fresh(word); orb.fade();
   const n = root(); if (!n || !from) return;
   camAnim?.cancel(); zoomStage(1, 1, 6, 0, 900);   // the map surfaces in place; the word does the travelling
-  flyText(word, from, { x: n.x * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
+  flyText(word, from, { x: n.x * tcam.z + tcam.x, y: n.y * tcam.z + tcam.y, size: 20 * tcam.z }, { ms: 950, color: '#f2f2ee', hide: ensureRt(n).el, land: () => { knock($('#stage'), 4); pulse(ensureRt(n).el, 1.15); } });
 }
 
 // step 3
