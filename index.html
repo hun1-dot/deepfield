@@ -2,209 +2,878 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Deepfield</title>
+<title>단어에서 아이디어 스케치까지</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
+<meta name="description" content="주제 하나를 쓰고, 몰입해서 단어를 뽑고, 좋은 것끼리 합쳐서, 간단한 아이디어 스케치까지.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <style>
-:root{--fg:#111;--dim:#8a8a86;--ease:cubic-bezier(.22,1,.36,1)}
+:root{--bg:#ffffff;--fg:#141414;--dim:#7c7c78;--line:#00000022;--panel:#f6f6f4f0}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none}
-body{background:#fff;color:var(--fg);font:14px/1.4 Pretendard,"Malgun Gothic",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
+html,body{height:100%;background:var(--bg);color:var(--fg);font:14px/1.5 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:var(--fg);background:none;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+:root{--ease:cubic-bezier(.22,1,.36,1);--pop:cubic-bezier(.34,1.96,.64,1)}
+button{transition:background .15s,border-color .15s,color .25s,scale .15s var(--ease)}button:active{scale:.97}
+@keyframes rise{from{opacity:0;translate:0 8px;scale:.97;filter:blur(2px)}}            /* panels: toast-style open */
+@keyframes reveal{from{opacity:0;translate:0 12px;filter:blur(3px)}}                   /* new text: line reveal */
+@keyframes pop{0%{scale:1}40%{scale:.8}100%{scale:1}}                                 /* like-button pop */
+.node.born .lab{animation:reveal .5s var(--ease)}
+.node .pk.pop{animation:pop .35s var(--pop)}
+@keyframes shake{0%,100%{translate:0}25%{translate:6px}50%{translate:-6px}75%{translate:4px}}.shake{animation:shake .28s var(--ease)}
+#tray.on,#duo.on,#memo.on{animation:rise .35s var(--ease)}#tray .chips button{animation:reveal .4s var(--ease) backwards}
+button:hover{background:#0000000a;border-color:#00000045}
+button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.cap{letter-spacing:.04em;font-size:12px;font-weight:500;color:var(--dim)}
+#brand{position:fixed;left:28px;top:24px;z-index:3}
+#brand b{font-size:13px;letter-spacing:.32em}
+#brand a{color:var(--dim);font-size:12px;margin-left:10px}
+#tools{position:fixed;right:28px;top:18px;display:flex;gap:10px;align-items:center;z-index:4}
+/* gooey plus menu: blobs melt out of the + into a fan of actions */
+#fab{position:relative;width:40px;height:40px}
+#fab .goo{position:absolute;inset:-90px;filter:url(#goo) drop-shadow(0 2px 6px #00000029);pointer-events:none}
+#fab .goo i,#fab button{position:absolute;left:50%;top:50%;border-radius:50%;transition:translate .55s cubic-bezier(.34,1.45,.64,1),opacity .25s,rotate .35s var(--ease)}
+#fab .goo i{width:40px;height:40px;margin:-20px;background:#fff}
+#fab .goo i+i{width:46px;height:46px;margin:-23px}
+#fab button{width:46px;height:46px;margin:-23px;border:0;padding:0;background:none;font-size:12px;font-weight:600;opacity:0;pointer-events:none}
+#fab #more{width:40px;height:40px;margin:-20px;opacity:1;pointer-events:auto;font-size:22px;font-weight:300;line-height:1}
+#fab.open #more{rotate:45deg}
+#fab.open button{opacity:1;pointer-events:auto}
+#fab > :nth-child(3),#fab .goo i:nth-child(2){--to:-70px 14px}
+#fab > :nth-child(4),#fab .goo i:nth-child(3){--to:-44px 60px;transition-delay:.04s}
+#fab > :nth-child(5),#fab .goo i:nth-child(4){--to:8px 74px;transition-delay:.08s}
+#fab.open > button,#fab.open .goo i{translate:var(--to,0 0)}
+#fab button:hover{background:#0000000a}
+/* tab sliding on the lenses */
+#lenses{position:relative;background:#efefed;border-radius:20px;padding:4px;gap:2px!important}
+#lenses button{position:relative;border-color:transparent}
+#lenses button[aria-pressed=true]{background:transparent!important;color:var(--fg)!important;border-color:transparent!important;font-weight:600}
+.pill{position:absolute;border-radius:999px;background:#fff;box-shadow:0 1px 2px #0000001a,0 3px 10px #00000014;transition:left .3s var(--ease),width .3s var(--ease),top .3s var(--ease),opacity .2s;pointer-events:none}
+#path{position:fixed;left:50%;top:86px;transform:translateX(-50%);max-width:calc(100vw - 520px);display:flex;gap:8px;align-items:center;z-index:3;white-space:nowrap;overflow:hidden}
+#path span{font-weight:600}#path i{font-style:normal;color:var(--dim)}
+#stage{position:fixed;inset:0;cursor:grab;touch-action:none}
+#stage.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.node{position:absolute;width:0;height:0;cursor:pointer;user-select:none}
+.node .hit{position:absolute;left:calc(-1 * var(--r));top:calc(-1 * var(--r));width:calc(2 * var(--r));height:calc(2 * var(--r));border-radius:50%}
+.node .lab{position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:flex;align-items:center;gap:2px;white-space:nowrap}
+.node span{position:relative;z-index:0;font-size:15px;font-weight:600;padding:1px 7px;text-shadow:0 0 2px #fff,0 0 4px #fff;transition:font-size .3s}
+.node span::before{content:"";position:absolute;inset:-12px -18px;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.8) 35%,rgba(255,255,255,0));backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);-webkit-mask-image:radial-gradient(closest-side,#000 45%,transparent);mask-image:radial-gradient(closest-side,#000 45%,transparent)}
+.node.root span{font-size:20px;font-weight:800}
+.node small{position:absolute;z-index:1;left:50%;top:-15px;transform:translateX(-50%);font-size:11px;color:var(--dim)}
+.node.sel span{font-size:19px;font-weight:800}
+.node.onpath:not(.sel) span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+.node .x{position:absolute;left:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
+.node:hover .x,.node.sel .x{opacity:1}
+.node input{font:600 15px Pretendard,sans-serif;border:1px solid var(--fg);border-radius:4px;padding:1px 4px;width:150px;background:#fff}
+.frag{position:absolute;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;transition:opacity .4s,transform .4s,left .7s cubic-bezier(.2,.8,.2,1),top .7s cubic-bezier(.2,.8,.2,1);border:0;padding:4px;border-radius:8px;background:none}
+.frag.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.node .lab{transition:opacity .4s,top .4s,transform .4s}.node.dim .lab{opacity:.35}
+.node.sel .lab{top:calc(var(--r) + 8px);transform:translateX(-50%)}
+.node:hover span{font-weight:800}.node.dim:hover .lab{opacity:1}
+.frag:hover{background:#0000000a}
+.frag::before{display:none}
+.frag span{text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 6px #fff}
+.frag span{font-size:12px;color:#55554f;white-space:nowrap}
+.frag.gen span{font-size:15px;color:#1e1e1c}
+.frag.side span{color:var(--dim);font-size:11px}
+.frag.ask span{color:var(--fg);font-weight:500;font-size:14px}
+.frag.wait{pointer-events:none}.frag.wait span{color:var(--dim);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes float{50%{margin-top:-6px}}
+#bar{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);width:min(600px,calc(100vw - 40px));z-index:3}
+#lenses{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+#lenses button{font-size:12.5px;padding:5px 11px}
+#lenses button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#in{width:100%;background:#ffffffb0;border:1px solid var(--line);border-radius:14px;font:inherit;font-size:16px;padding:14px 18px;outline:none}
+#in:focus{border-color:#00000050}
+#card{position:fixed;right:28px;top:76px;width:300px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;z-index:3;opacity:0;transform:translateY(8px) scale(.97);filter:blur(2px);transition:opacity .25s var(--ease),transform .25s var(--ease),filter .25s var(--ease);pointer-events:none;max-height:calc(100vh - 260px);overflow:auto}
+#card.on{opacity:1;transform:none;filter:none;pointer-events:auto;transition-duration:.35s}
+#card h3{font-size:15px;margin-bottom:6px}
+#card p{font-size:13px;color:#3a3a38}
+#card a{color:var(--dim);font-size:12px}
+#drawer{position:fixed;left:28px;bottom:26px;z-index:3;max-width:240px}
+.node .pk{position:absolute;right:100%;top:50%;transform:translateY(-50%);opacity:0;border:0;padding:0 4px;color:var(--dim);font-size:15px}
+.node:hover .pk,.node.sel .pk,.node.picked .pk{opacity:1}.node.picked .pk{color:var(--fg);font-weight:800}
+.node.hasmemo span::after{content:"✎";font-size:11px;font-weight:400;color:var(--dim);margin-left:4px}
+#memo{position:fixed;right:28px;bottom:26px;width:300px;z-index:3;opacity:0;pointer-events:none;transition:opacity .3s}
+#memo.on{opacity:1;pointer-events:auto}
+#memo textarea{width:100%;height:110px;resize:vertical;font:inherit;font-size:14px;line-height:1.55;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#ffffffd8;outline:none}
+#memo textarea:focus{border-color:#00000050}
+#tray{position:fixed;left:28px;top:60px;z-index:3;max-width:260px;display:none}
+#tray.on{display:block}
+#tray .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+#tray .chips button{font-size:12.5px;padding:3px 10px;background:#fff}
+#tray .acts{display:flex;flex-wrap:wrap;gap:6px}
+#tray .acts button{font-size:12.5px;padding:5px 11px}
+#tray .acts .go{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#duo{position:fixed;left:50%;top:70px;transform:translateX(-50%);width:min(760px,calc(100vw - 40px));max-height:calc(100vh - 110px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px;z-index:4;display:none}
+#duo.on{display:block}
+#duo .cols{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:start}
+#duo .x2{font-size:22px;color:var(--dim);padding-top:4px}
+#duo h3{font-size:19px;font-weight:800}
+#duo .trail{font-size:12px;color:var(--dim);margin:2px 0 8px}
+#duo .note{font-size:13px;color:#3a3a38;white-space:pre-wrap;margin-bottom:6px}
+#duo .kid{font-size:12.5px;color:#55554f}
+#duo .asks{margin:16px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+#duo .asks button{display:block;border:0;padding:4px 0;font-size:14px;font-weight:500;text-align:left}
+#duo .asks button:hover{background:none;text-decoration:underline}
+#duo input{width:100%;font:inherit;font-size:15px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;outline:none}
+#duo ul{list-style:none;margin-top:10px}#duo li{font-size:13.5px;padding:3px 0}
+#duo .close{position:absolute;right:14px;top:12px;border:0;font-size:18px;color:var(--dim)}
+#drawer ul{list-style:none;margin-bottom:8px;max-height:200px;overflow:auto}
+#drawer li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0;color:var(--dim);font-size:13px}
+#drawer li button{font-size:12px;padding:2px 8px}
+#toast{position:fixed;left:50%;top:64px;transform:translate(-50%,16px) scale(.97);filter:blur(2px);background:var(--fg);color:var(--bg);border-radius:999px;padding:7px 16px;font-size:13px;opacity:0;transition:opacity .25s var(--ease),transform .25s var(--ease),filter .25s var(--ease);z-index:5;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0);filter:none;transition-duration:.35s}
+@media (max-width:900px){#path{display:none}#card{width:calc(100vw - 56px);top:64px}}
+@media (max-width:1100px){#memo{width:220px;bottom:150px}}
+#stage{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
+.touch .node .pk,.touch .node .x{font-size:21px;padding:6px 10px}
+.touch input,.touch textarea{font-size:16px!important}   /* under 16px iOS zooms the page on focus and stays zoomed */
+@media (max-width:600px){   /* phone */
+  #brand{left:16px;top:14px}
+  #tools{right:12px;top:8px}#sketch{padding:5px 11px;font-size:12px}
+  #tray{left:16px;top:84px;max-width:calc(100vw - 32px)}
+  #card{display:none}
+  #bar{width:calc(100vw - 24px);bottom:14px}
+  #lenses{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}#lenses button{flex:none;font-size:12px;padding:4px 10px}
+  #memo{left:12px;right:12px;width:auto;bottom:112px}#memo textarea{height:46px;resize:none;transition:height .2s}#memo textarea:focus{height:110px}
+  #duo{top:12px;width:calc(100vw - 24px);max-height:calc(100vh - 24px);padding:14px}#duo .cols{grid-template-columns:1fr}
+  #toast{top:auto;bottom:180px}
+}
 
-/* ---------- the field ---------- */
-#field{position:fixed;inset:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-#field.drag{cursor:grabbing}
-.t{position:absolute;left:0;top:0;display:block;will-change:transform;-webkit-user-drag:none}
-.t .in{display:block;position:relative;width:100%;height:100%;overflow:hidden;opacity:0;scale:.6}
-.ready .t .in{opacity:1;scale:1;transition:scale .9s var(--ease) var(--d),opacity .5s var(--d)}
-.settled .t .in{transition:scale .5s var(--ease)}
-.settled .t:hover .in,.t:focus-visible .in{scale:1.06}
-#field.drag .t .in{scale:1}
-.t::after{content:attr(data-cap);position:absolute;left:0;top:calc(100% + 6px);font-size:11px;white-space:nowrap;opacity:0;translate:0 -4px;transition:opacity .25s,translate .35s var(--ease);pointer-events:none}
-.t:hover::after,.t:focus-visible::after{opacity:1;translate:0 0}
-#field.drag .t::after{opacity:0}
-.t:focus-visible{outline:none}.t:focus-visible .in{outline:2px solid var(--fg);outline-offset:3px}
-.far .in{filter:saturate(.85) blur(.6px)}
-
-/* tile looks: each is a little "photo" of Deepfield */
-.blur{background:radial-gradient(55% 65% at 38% 42%,#ff2a10 0,#ff2a1000 70%),radial-gradient(45% 55% at 72% 70%,#ff9b7d,#ff9b7d00 70%),radial-gradient(40% 40% at 80% 20%,#fff1ea,#fff1ea00),linear-gradient(140deg,#ffd9cf,#f24a2a)}
-.swoosh{background:linear-gradient(170deg,#f3f5fc,#dfe5f6)}
-.mesh{background:radial-gradient(60% 70% at 20% 30%,#d6f23c,#d6f23c00 70%),radial-gradient(60% 70% at 70% 70%,#3c7bf0,#3c7bf000 70%),radial-gradient(50% 60% at 80% 20%,#5ee0e6,#5ee0e600 70%),#f5f7f2}
-.bloom{background:radial-gradient(circle at 25% 30%,#ffd43b 0 13%,#e8a714 15%,#0000 17%),radial-gradient(circle at 62% 26%,#ffcf2e 0 12%,#e39a10 14%,#0000 16%),radial-gradient(circle at 45% 64%,#ffd84a 0 14%,#e6a213 16%,#0000 18%),radial-gradient(circle at 82% 62%,#ffcb2a 0 11%,#df9410 13%,#0000 15%),radial-gradient(circle at 16% 82%,#ffd23a 0 10%,#0000 12%),#ef7414}
-.noir{background:#121212}
-.dots{background:#e8e8e5}
-.paper{background:#f6f5f0}
-.t .in.word{display:grid;place-items:center;text-align:center;line-height:1.1;font-weight:800;letter-spacing:-.03em}
-.word.b{background:#1f4dff;color:#fff}.word.y{background:#ffe14a;color:#111}.word.k{background:#111;color:#fff;font-weight:600}
-.chips{background:#dfe6da}
-.lens{background:linear-gradient(160deg,#e3defa,#c9c1f2)}
-.in svg{position:absolute;inset:0;width:100%;height:100%}
-
-/* ---------- chrome ---------- */
-.ui{position:fixed;z-index:200;opacity:0;translate:0 8px;transition:opacity .6s var(--ease) .5s,translate .8s var(--ease) .5s}
-.ready .ui{opacity:1;translate:0 0}
-#brand{left:28px;top:24px;font-size:22px;line-height:1.02;font-weight:600;letter-spacing:-.035em}
-#brand sup{font-size:.55em;vertical-align:.7em;font-weight:500}
-#nav{right:24px;top:22px;display:flex;gap:6px;align-items:center}
-#nav a{font-size:13px;padding:8px 13px;border-radius:999px;background:#ffffffd0;transition:background .2s,scale .15s var(--ease)}
-#nav a:hover{background:#eee}#nav a:active{scale:.96}
-#nav a.go{background:var(--fg);color:#fff;font-weight:600}#nav a.go:hover{background:#333}
-#nav a.go small{font-weight:400;opacity:.7;margin-left:6px}
-#hint{left:28px;bottom:24px;font-size:12px;color:var(--dim);display:flex;gap:8px;align-items:center;pointer-events:none}
-#hint i{width:6px;height:6px;border-radius:50%;background:#1f4dff;animation:blink 1.6s ease-in-out infinite}
-#lead{right:28px;bottom:24px;max-width:290px;text-align:right;font-size:13px;color:#555;pointer-events:none}
-@keyframes blink{50%{opacity:.25}}
-
-/* tile opens to fill the screen, then we leave */
-#zoom{position:fixed;z-index:300;pointer-events:none}
-#wipe{position:fixed;inset:0;z-index:400;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
-body.leaving .t{transition:opacity .35s;opacity:0}
-body.leaving .ui{opacity:0;transition-delay:0s}
-
-@media (max-width:640px){#brand{left:18px;top:16px;font-size:19px}#nav{right:12px;top:12px}#nav a.opt{display:none}#lead{display:none}#hint{left:18px;bottom:18px}}
-@media (prefers-reduced-motion:reduce){*{transition-duration:.01s!important;animation:none!important}}
+@view-transition{navigation:auto}
+#steps{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:flex;gap:2px;background:#efefedf2;border:1px solid #0000000d;border-radius:999px;padding:4px;view-transition-name:steps}
+#steps a{position:relative;font-size:13px;color:var(--dim);text-decoration:none;padding:6px 14px;border-radius:999px;white-space:nowrap;transition:color .25s}
+#steps a b{font-weight:600;margin-right:5px;font-size:11px}
+#steps a:hover{color:var(--fg)}#steps a[aria-current=step]{color:var(--fg);font-weight:600}
+#steps a.off{pointer-events:none;opacity:.45}
+#hint{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:5;font-size:12.5px;color:var(--dim);white-space:nowrap;pointer-events:none;view-transition-name:hint}
+@media (max-width:600px){#steps{top:8px}#steps a{padding:6px 10px;font-size:12px}#steps a b{display:none}#hint{top:50px;font-size:12px;white-space:normal;width:calc(100vw - 32px);text-align:center}}
+/* trimmed for focus: no lens bar, no memo, no encyclopedia card, no menu */
+#lenses,#memo,#card{display:none!important}
+#tray .acts{display:none}
+#tray{top:96px}
+/* step 2 → 3 */
+#go3{position:fixed;right:24px;top:14px;z-index:6;display:flex;gap:6px;align-items:center}
+#go3 button{padding:8px 14px}
+#next{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}#next:hover{background:#333}
+#next:disabled{background:#00000014;color:var(--dim);border-color:transparent;cursor:default}
+#next.ready{animation:pop .5s var(--pop)}
+#timer[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+/* step 1: one question, one input */
+.screen{position:fixed;inset:0;z-index:5;background:#fff;overflow:auto;opacity:0;visibility:hidden;scale:1.02;filter:blur(6px);transition:opacity .45s var(--ease),scale .6s var(--ease),filter .45s var(--ease),visibility 0s .6s}
+.screen.on{opacity:1;visibility:visible;scale:1;filter:none;transition-delay:0s}
+#s1 .wrap{max-width:560px;margin:0 auto;padding:22vh 24px 60px}
+#s1 h1{font-size:clamp(28px,5vw,44px);font-weight:800;letter-spacing:-.035em;line-height:1.15}
+#s1 p.sub{color:var(--dim);margin:10px 0 26px}
+#topic{width:100%;font:inherit;font-size:22px;font-weight:600;padding:16px 20px;border:1.5px solid var(--fg);border-radius:16px;outline:none;background:#fff}
+#topic::placeholder{color:#c4c4c0;font-weight:500}
+#s1 .flow{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;font-size:12.5px;color:var(--dim)}
+#s1 .flow span{border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+#s1 h2{font-size:12px;font-weight:600;color:var(--dim);margin:46px 0 8px;letter-spacing:.04em}
+#s1 ul{list-style:none}
+#s1 li button{width:100%;display:flex;justify-content:space-between;gap:12px;text-align:left;border:0;border-bottom:1px solid #0000000f;border-radius:0;padding:12px 2px}
+#s1 li button:hover{background:#00000006}
+#s1 li small{color:var(--dim);white-space:nowrap}
+#s1 li.cur button{font-weight:700}
+/* step 3: picked words become cards; two make an idea; star the keepers */
+#s3 .wrap{max-width:820px;margin:0 auto;padding:104px 24px 80px}
+#s3 h2{font-size:13px;font-weight:600;color:var(--dim);margin-bottom:10px}
+#cards{display:flex;flex-wrap:wrap;gap:10px}
+#cards button{font-size:19px;font-weight:700;padding:14px 22px;border-radius:16px;background:#f4f4f2;border:1.5px solid transparent;animation:reveal .45s var(--ease) backwards}
+#cards button small{display:block;font-size:11px;font-weight:400;color:var(--dim);margin-top:2px}
+#cards button[aria-pressed=true]{background:#fff;border-color:var(--fg);color:var(--fg)}
+#toast{z-index:9}#hint{z-index:6}
+#cards button[aria-pressed=true]::after{content:attr(data-n);position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;background:var(--fg);color:#fff;font-size:11px;line-height:20px;text-align:center}
+#mix{margin-top:26px;padding:20px 22px;border-radius:18px;background:#f6f6f4;display:none;animation:rise .35s var(--ease)}
+#mix.on{display:block}
+#mix h3{font-size:22px;font-weight:800;letter-spacing:-.02em}#mix h3 i{font-style:normal;color:var(--dim);margin:0 8px}
+#mix .asks{margin:10px 0 12px}
+#mix .asks button{display:block;border:0;padding:4px 0;font-size:14px;text-align:left;color:#3a3a38}
+#mix .asks button:hover{background:none;text-decoration:underline}
+#mix input{width:100%;font:inherit;font-size:16px;padding:13px 16px;border:1px solid var(--line);border-radius:12px;background:#fff;outline:none}
+#mix input:focus{border-color:var(--fg)}
+#s3 .empty{color:var(--dim);margin-top:6px}
+#ideas{list-style:none;margin-top:8px}
+#ideas li{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #0000000f;animation:reveal .4s var(--ease) backwards}
+#ideas .star{border:0;font-size:20px;padding:0 4px;color:#c9c9c4;line-height:1}
+#ideas li.on .star{color:#ffb800}
+#ideas .star.pop{animation:pop .35s var(--pop)}
+#ideas p{flex:1;font-size:15px}#ideas p small{display:block;font-size:11.5px;color:var(--dim)}
+#ideas .draw{font-size:13px;white-space:nowrap}
+#ideas li.on .draw{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#s3 .foot{display:flex;gap:8px;margin-top:30px}
+@media (max-width:600px){#go3{top:auto;bottom:86px;right:12px}#tray{top:78px}#s1 .wrap{padding-top:16vh}#s3 .wrap{padding-top:90px}#cards button{font-size:16px;padding:11px 16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
-<div id="field" aria-label="Deepfield 둘러보기: 끌어서 움직이고 타일을 눌러 열기"></div>
-
-<a id="brand" class="ui" href="index.html">Deep<br>field<sup>®</sup></a>
-<nav id="nav" class="ui">
-  <a class="opt" href="guide.html">사용법</a>
-  <a class="opt" href="sketch.html">스케치</a>
-  <a class="go" id="start" href="map.html">시작하기<small hidden></small></a>
-</nav>
-<p id="hint" class="ui"><i></i><span>끌어서 둘러보고, 눌러서 열어 보세요</span></p>
-<p id="lead" class="ui">단어 하나에서 아이디어까지. 떠오르는 걸 가지로 뻗고, 걸리는 단어를 담아, 스케치로 그려요.</p>
-<div id="wipe"></div>
-
+<div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
+<nav id="steps" aria-label="단계"><i class="pill" aria-hidden="true"></i><a href="index.html#1" data-s="1"><b>1</b>주제</a><a href="index.html#2" data-s="2" aria-current="step"><b>2</b>뽑기</a><a href="index.html#3" data-s="3"><b>3</b>합치기</a><a href="sketch.html" data-s="4"><b>4</b>그리기</a></nav><p id="hint"></p>
+<div id="path" aria-live="polite"></div>
+<div id="go3"><button id="timer" aria-pressed="false" title="10분 동안 뽑기에만 집중">10분</button><button id="next">다 뽑았어요 →</button></div>
+<aside id="card" aria-live="polite"></aside>
+<div id="drawer"></div>
+<div id="bar">
+  <div id="lenses" role="group" aria-label="관점"></div>
+  <input id="in" aria-label="새 가지 입력" autocomplete="off">
+</div>
+<div id="memo"><textarea id="memoIn" aria-label="메모" placeholder="이 단어 메모 — 떠오른 생각을 그냥 적어두세요"></textarea></div>
+<div id="tray" aria-live="polite"></div>
+<div id="duo" role="dialog" aria-label="두 단어 합치기·비교"></div>
+<div id="toast" role="status"></div>
+<section id="s1" class="screen" aria-label="1 주제"><div class="wrap">
+  <h1>오늘 뭐 생각해 볼까요?</h1>
+  <p class="sub">단어 하나면 돼요. 물건, 장소, 불편한 순간 뭐든.</p>
+  <input id="topic" autocomplete="off" placeholder="예: 가로등" aria-label="주제 단어">
+  <div class="flow"><span>1 주제</span><span>2 몰입해서 단어 뽑기</span><span>3 좋은 것끼리 합치기</span><span>4 간단히 그리기</span></div>
+  <div id="boards"></div>
+</div></section>
+<section id="s3" class="screen" aria-label="3 합치기"><div class="wrap">
+  <h2>담은 단어 — 두 개를 골라 합쳐 보세요</h2>
+  <div id="cards"></div>
+  <div id="mix"></div>
+  <h2 style="margin-top:36px">아이디어 — ★ 마음에 드는 걸 골라 그리기로</h2>
+  <ul id="ideas"></ul>
+  <div class="foot"><button id="back2">← 더 뽑기</button><button id="copy">글로 복사</button></div>
+</div></section>
 <script>
-const $ = s => document.querySelector(s), field = $('#field');
+{
+const $ = s => document.querySelector(s);
+const MAX = 3, KEY = 'deepfield.map.v1', DX = 300, DY = 150;
+const LENSES = ['누가', '어디서', '언제', '어떤 기분', '대신 쓰는 것', '왜 불편'];
+let st = { nodes: [], dropped: [], sel: null };
+try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+st.picked ||= []; st.ideas ||= [];   // picked: ids gathered for comparing or sketching; ideas: one-liners from combining two words
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ ...st, nodes: st.nodes.map(({ _el, ...n }) => n) })); } catch (e) {} };
+let lens = null, cam = { x: 0, y: 0, z: 1 }, tcam = { ...cam }, frags = [], fragFor = null, litPath = new Set(), mouse = { x: -1e4, y: -1e4 };
+const uid = () => Math.random().toString(36).slice(2, 9);
+const byId = id => st.nodes.find(n => n.id === id);
+const kids = id => st.nodes.filter(n => n.parent === id);
+const root = () => st.nodes.find(n => !n.parent);
+const roots = () => st.nodes.filter(n => !n.parent);
+const pathOf = n => { const p = []; for (; n; n = byId(n.parent)) p.unshift(n); return p; };
+const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('on'), 2200); };
 
-// returning visitor: the main button says what they'll come back to
-try {
-  const m = JSON.parse(localStorage.getItem('deepfield.map.v1') || 'null'), root = m?.nodes?.find(n => !n.parent);
-  if (root) { const a = $('#start'), s = a.querySelector('small'); a.firstChild.textContent = '이어서 하기'; s.textContent = `${root.text} · ${m.nodes.length}`; s.hidden = false; }
-} catch (e) {}
+// ---------- layout: depth goes right, siblings stack; keeps the map deep rather than wide ----------
+function layout(){
+  let slot = 0;
+  const place = (n, d) => { const c = kids(n.id); n.x = d * DX;
+    if (!c.length) n.y = slot++ * DY; else { c.forEach(k => place(k, d + 1)); n.y = (c[0].y + c[c.length - 1].y) / 2; } };
+  const rs = roots(); rs.forEach((r, i) => { if (i) slot += 1; place(r, 0); });   // a blank row between trunks
+  // hand-moved words keep their offset, and carry their branches with them
+  const shift = (n, ax, ay) => { ax += n.ox || 0; ay += n.oy || 0; n.x += ax; n.y += ay; kids(n.id).forEach(k => shift(k, ax, ay)); }; rs.forEach(r => shift(r, 0, 0));
+}
+console.assert((() => { const s = st; st = { nodes: [{ id: 'a' }, { id: 'b', parent: 'a' }, { id: 'c', parent: 'a' }, { id: 'd' }] }; layout(); const ok = byId('a').y === DY / 2 && byId('c').x === DX && byId('d').y === 3 * DY && byId('d').x === 0; st = s; return ok; })(), 'layout self-check');
 
-// ---------- tile kinds: [look, caption, where it opens, inner art] ----------
-const G = 'guide.html';
-const KINDS = [
-  ['blur',   '뻗기 — 단어 하나에서 시작', G + '#map', ''],
-  ['swoosh', '떠다니는 단어', G + '#map', '<svg viewBox="0 0 200 120" preserveAspectRatio="none"><path d="M-10 92C50 40 120 22 210 58" stroke="#8aa3ff" stroke-width="18" fill="none" opacity=".35"/><path d="M-10 92C50 40 120 22 210 58" stroke="#1f46ff" stroke-width="4" fill="none"/></svg>'],
-  ['mesh',   '합치기 — 두 단어를 하나로', G + '#map', ''],
-  ['bloom',  '＋로 담기', G + '#map', ''],
-  ['noir',   '스케치', 'sketch.html', '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><rect x="30" y="18" width="40" height="64" rx="6" fill="#2a2a2a"/><rect x="35" y="26" width="30" height="40" rx="2" fill="#ff3d24"/><rect x="35" y="70" width="18" height="3" rx="1.5" fill="#777"/></svg>'],
-  ['dots',   '도구 — V P R O A T', G + '#sketch', '<svg viewBox="0 0 100 70" preserveAspectRatio="xMidYMid slice"><g fill="#555"><circle cx="20" cy="22" r="5"/><circle cx="34" cy="22" r="5"/><circle cx="27" cy="34" r="5"/><circle cx="20" cy="46" r="5"/><circle cx="34" cy="46" r="5"/></g><g fill="none" stroke="#9a9a95" stroke-width="1.2"><rect x="52" y="16" width="34" height="36" rx="2"/><path d="M52 28h34M52 40h34M63 16v36M75 16v36"/></g></svg>'],
-  ['paper',  '맵 — 가지는 3개까지', 'map.html', '<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"><g stroke="#111" stroke-width="1.2" fill="none"><path d="M60 45L24 22M60 45L98 26M60 45L64 76"/></g><g font-family="Pretendard,sans-serif" font-size="8" text-anchor="middle"><rect x="44" y="38" width="32" height="14" rx="7" fill="#111"/><text x="60" y="48" fill="#fff" font-weight="700">가로등</text><text x="24" y="19">밤</text><text x="98" y="23">그림자</text><text x="64" y="86">벤치</text></g></svg>'],
-  ['paper',  '그리기 — 손 떨림 보정', G + '#sketch', '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice"><path d="M18 64c8-20 18-30 26-18s4 26 14 16 10-34 24-30" stroke="#111" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="22" y="20" width="26" height="18" rx="2" stroke="#1f4dff" stroke-width="1.6" fill="none"/></svg>'],
-  ['word b', '단어 하나로 시작', 'map.html', '가로등'],
-  ['word y', '단어 하나로 시작', 'map.html', '우산'],
-  ['word k', '질문 — 막히면 물어봐요', G + '#map', '밤에만<br>쓰는 건?'],
-  ['chips',  '담은 단어', G + '#map', '<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice"><g font-family="Pretendard,sans-serif" font-size="9" font-weight="600"><rect x="14" y="18" width="38" height="18" rx="9" fill="#fff"/><text x="24" y="30">우산</text><rect x="58" y="18" width="46" height="18" rx="9" fill="#fff"/><text x="68" y="30">편의점</text><rect x="14" y="42" width="40" height="18" rx="9" fill="#111"/><text x="24" y="54" fill="#fff">빨래</text></g></svg>'],
-  ['lens',   '렌즈 — 대신 쓰는 것', G + '#map', '<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice"><rect x="12" y="30" width="96" height="22" rx="11" fill="#ffffff70"/><rect x="16" y="33" width="40" height="16" rx="8" fill="#fff"/></svg>'],
-  ['mesh',   '아이패드·폰에서', G + '#touch', ''],
-  ['blur',   '비교 — 나란히 놓고 보기', G + '#map', ''],
-];
-
-// ---------- layout: a jittered grid on a wrapping plane, with depth ----------
-let W, H, tiles = [], ox = 0, oy = 0, vx = 0, vy = 0;
-const mod = (a, n) => ((a % n) + n) % n;
-const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-
-function build() {
-  const vw = innerWidth, vh = innerHeight, k = vw < 640 ? .72 : 1;
-  W = Math.max(1500, vw + 520); H = Math.max(1100, vh + 520);   // wider than the screen, so wrapping happens off-screen
-  const r = rng(7), cols = Math.round(W / (185 * k)), rows = Math.round(H / (165 * k));
-  field.innerHTML = ''; tiles = [];
-  let n = 0;
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    if (r() > .78) continue;
-    const kind = KINDS[n++ % KINDS.length], d = .55 + r() * .6;   // depth: far tiles are small and slow
-    const w = Math.round((62 + r() * 105) * d * k), h = Math.round(w * [.62, .75, 1, 1.25, .8][Math.floor(r() * 5)]);
-    const a = document.createElement('a');
-    a.className = 't' + (d < .7 ? ' far' : ''); a.href = kind[2]; a.dataset.cap = kind[1]; a.draggable = false;
-    a.style.cssText = `width:${w}px;height:${h}px;z-index:${Math.round(d * 100)}`;
-    a.innerHTML = `<span class="in ${kind[0]}" style="font-size:${Math.round(w / (kind[0] == 'word k' ? 7 : 4.5))}px">${kind[3]}</span>`;
-    tiles.push({ el: a, bx: (i + r() * .45) * (W / cols), by: (j + r() * .45) * (H / rows), d, w, h });
-    field.appendChild(a);
+let booted = false; setTimeout(() => booted = true, 0);
+function render(){
+  layout();
+  const world = $('#world');
+  const sel = byId(st.sel), onPath = new Set(sel ? pathOf(sel).map(n => n.id) : []);
+  for (const el of world.querySelectorAll('.node')) if (!byId(el.dataset.id)) el.remove();
+  for (const n of st.nodes) {
+    let el = world.querySelector(`.node[data-id="${n.id}"]`);
+    if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id; el.tabIndex = 0;
+      el.innerHTML = '<i class="hit"></i><div class="lab"><small></small><button class="pk" title="담기 (Shift+클릭도 돼요)">＋</button><span></span><button class="x" aria-label="버리기">×</button></div>';
+      if (booted) el.classList.add('born'); world.appendChild(el); }
+    const r = ensureRt(n); el.style.setProperty('--r', r.R + 'px'); r.el = el;
+    const sp = el.querySelector('span'); if (sp) sp.textContent = n.text;   // no span while its name is being edited
+    el.querySelector('small').textContent = n.lens || '';
+    el.classList.toggle('root', !n.parent); el.classList.toggle('sel', n.id === st.sel); el.classList.toggle('onpath', onPath.has(n.id)); el.classList.toggle('dim', !!sel && !onPath.has(n.id));
+    el.classList.toggle('picked', st.picked.includes(n.id)); el.classList.toggle('hasmemo', !!n.memo); el.querySelector('.pk').textContent = st.picked.includes(n.id) ? '✓' : '＋';
   }
-  place();
-  const cx = vw / 2, cy = vh / 2;   // entrance: tiles pop in from the centre outwards
-  for (const t of tiles) t.el.firstChild.style.setProperty('--d', (Math.hypot(t.x + t.w / 2 - cx, t.y + t.h / 2 - cy) / 1400).toFixed(2) + 's');
+  for (const id of rt.keys()) if (!byId(id)) rt.delete(id);
+  litPath = onPath;
+  $('#path').innerHTML = sel ? pathOf(sel).map(n => `<span></span>`).join('<i>→</i>') : '';
+  if (sel) [...$('#path').querySelectorAll('span')].forEach((s, i) => s.textContent = pathOf(sel)[i].text);
+  $('#in').placeholder = !st.nodes.length ? '가운데 단어' : sel ? `'${sel.text}'에 붙일 가지${lens ? ' · ' + lens : ''}` : '새 줄기 시작 — 다른 단어를 써보세요 (단어를 누르면 그 아래에 가지)';
+  const lp = $('#lenses .pill'); if (lp) glide(lp, $('#lenses [aria-pressed=true]'));
+  $('#memo').classList.toggle('on', !!sel);
+  if (sel && document.activeElement !== $('#memoIn')) $('#memoIn').value = sel.memo || '';
+  renderDrawer(); renderTray(); save();
 }
 
-function place() {
-  for (const t of tiles) {
-    t.x = mod(t.bx + ox * t.d, W) - 260; t.y = mod(t.by + oy * t.d, H) - 260;
-    t.el.style.transform = `translate3d(${t.x}px,${t.y}px,0)`;
+// ---------- memo: free notes on the selected word ----------
+$('#memoIn').addEventListener('input', e => { const n = byId(st.sel); if (!n) return; n.memo = e.target.value;
+  $('#world').querySelector(`.node[data-id="${n.id}"]`)?.classList.toggle('hasmemo', !!n.memo); save(); });
+
+// ---------- tray: words gathered with ＋ (or Shift+click), to compare two or carry to the sketch page ----------
+function togglePick(id){ st.picked = st.picked.includes(id) ? st.picked.filter(x => x !== id) : [...st.picked, id]; render();
+  const pk = document.querySelector(`.node[data-id="${id}"] .pk`); if (pk) { pk.classList.remove('pop'); void pk.offsetWidth; pk.classList.add('pop'); } }
+function renderTray(){
+  const t = $('#tray'), ps = st.picked.map(byId).filter(Boolean);
+  const nx = $('#next'), was = nx.disabled; nx.disabled = ps.length < 2; nx.textContent = ps.length < 2 ? `＋로 2개 이상 담기 (${ps.length})` : `다 뽑았어요 · ${ps.length} →`;
+  if (was && !nx.disabled) { nx.classList.remove('ready'); void nx.offsetWidth; nx.classList.add('ready'); }
+  t.classList.toggle('on', ps.length > 0); if (!ps.length) { t.innerHTML = ''; return; }
+  t.innerHTML = `<p class="cap">담은 단어 ${ps.length}${st.ideas.length ? ' · 합친 아이디어 ' + st.ideas.length : ''}</p><div class="chips"></div><div class="acts">`
+    + '</div>';
+  ps.forEach(n => { const b = document.createElement('button'); b.textContent = n.text + ' ×'; b.title = '빼기'; b.onclick = () => togglePick(n.id); t.querySelector('.chips').appendChild(b); });
+}
+$('#tray').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a;
+  if (a === 'clear') { st.picked = []; render(); } if (a === 'sketch') { save(); location.href = 'sketch.html'; } if (a === 'duo') openDuo(); });
+
+function openDuoOld(){
+  const [A, B] = st.picked.map(byId); if (!A || !B) return; const d = $('#duo');
+  const col = n => `<div><h3></h3><p class="trail"></p><p class="note"></p><div class="kid"></div></div>`;
+  d.innerHTML = `<button class="close" aria-label="닫기">×</button><div class="cols">${col(A)}<span class="x2">×</span>${col(B)}</div>
+    <div class="asks"><p class="cap" style="margin-bottom:4px">합치면? (누르면 아래 칸에 이어 써요)</p></div>
+    <input aria-label="합친 아이디어" placeholder="둘을 합친 아이디어 한 줄 → Enter"><ul></ul>`;
+  const cols = d.querySelectorAll('.cols > div');
+  [A, B].forEach((n, i) => { const c = cols[i]; c.querySelector('h3').textContent = n.text;
+    c.querySelector('.trail').textContent = pathOf(n).map(x => x.text).join(' → ');
+    c.querySelector('.note').textContent = n.memo || '';
+    c.querySelector('.kid').textContent = kids(n.id).length ? '가지: ' + kids(n.id).map(k => k.text).join(', ') : ''; });
+  // pick the particle by whether the last syllable has a final consonant (여행과 / 빨래와)
+  const jo = (w, withC, noC) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? withC : noC); };
+  console.assert(jo('여행', '과', '와') === '여행과' && jo('빨래', '과', '와') === '빨래와', 'josa self-check');
+  const asks = [`${A.text}의 핵심을 ${B.text}에 옮기면?`, `${jo(B.text, '을', '를')} 겪는 사람이 ${A.text} 때문에 불편한 순간은?`, `${jo(A.text, '과', '와')} ${jo(B.text, '이', '가')} 한 장면에 있다면?`, `${A.text}의 약점을 ${jo(B.text, '이', '가')} 메운다면?`];
+  const inp = d.querySelector('input'), list = d.querySelector('ul');
+  asks.forEach(q => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => { inp.value = q.replace(/\?$/, ' → '); inp.focus(); }; d.querySelector('.asks').appendChild(b); });
+  const draw = () => { list.innerHTML = ''; st.ideas.filter(x => x.a === A.text && x.b === B.text).forEach(x => { const li = document.createElement('li'); li.textContent = '· ' + x.text; list.appendChild(li); }); };
+  inp.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing || !inp.value.trim()) return; st.ideas.push({ a: A.text, b: B.text, text: inp.value.trim() }); inp.value = ''; save(); draw(); renderTray(); };
+  d.querySelector('.close').onclick = () => d.classList.remove('on');
+  draw(); d.classList.add('on'); inp.focus();
+}
+
+function renderDrawer(){
+  const d = $('#drawer');
+  if (!st.dropped.length) { d.innerHTML = ''; return; }
+  d.innerHTML = `<p class="cap" style="margin-bottom:6px">버린 가지 ${st.dropped.length}</p><ul>${st.dropped.map((b, i) => `<li><span></span><button data-i="${i}">되살리기</button></li>`).join('')}</ul>`;
+  d.querySelectorAll('li span').forEach((s, i) => s.textContent = st.dropped[i].nodes[0].text);
+}
+
+const FOCUS_Z = 1.45;   // selecting a word zooms in so its fragments read clearly
+function select(id){ st.sel = id; render(); centerOn(byId(id), FOCUS_Z); showFrags(byId(id)); showCard(byId(id)); }
+function centerOn(n, z){ if (!n) return; if (z) tcam.z = innerWidth < 600 ? Math.min(z, .85) : z; tcam.x = innerWidth * (innerWidth < 600 ? .18 : .3) - n.x * tcam.z; tcam.y = innerHeight * .45 - n.y * tcam.z; }
+function deselect(){ st.sel = null; clearFrags(); showCard(null); render();
+  const cx = (innerWidth / 2 - tcam.x) / tcam.z, cy = (innerHeight / 2 - tcam.y) / tcam.z; tcam.z = 1; tcam.x = innerWidth / 2 - cx; tcam.y = innerHeight / 2 - cy; }
+function applyCam(){ Object.assign(tcam, cam); }
+
+const shake = el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); };
+function add(text, parentId, lensTag, origin){
+  text = text.trim(); if (!text) return;
+  if (!parentId) { const n = { id: uid(), text }; st.nodes.push(n); render(); select(n.id); return; }   // nothing selected: start another trunk
+  const p = byId(parentId); if (!p) return;
+  if (kids(p.id).length >= MAX) { shake($('#in')); toast(`가지는 ${MAX}개까지 — 하나를 버리거나 한 칸 더 들어가세요`); return; }
+  if (kids(p.id).some(k => k.text === text)) { shake($('#in')); toast(`이미 있는 가지예요 — '${text}'`); return; }
+  const nn = { id: uid(), text, parent: p.id, lens: lensTag || undefined }; st.nodes.push(nn); if (origin) ensureRt(nn, origin);
+  render(); updateFrags(); centerOn(p);
+}
+function drop(id){
+  const n = byId(id); if (!n) return;
+  const sub = []; const walk = x => { sub.push(x); kids(x.id).forEach(walk); }; walk(n);
+  st.nodes = st.nodes.filter(x => !sub.includes(x));
+  st.dropped.unshift({ nodes: sub.map(({ _el, ...x }) => x) }); st.picked = st.picked.filter(id => byId(id));
+  if (!byId(st.sel)) st.sel = n.parent || null;
+  render(); if (st.sel) select(st.sel); else clearFrags();
+}
+function restore(i){
+  const b = st.dropped[i], top = b.nodes[0];
+  const p = !top.parent || (byId(top.parent) && kids(top.parent).length < MAX);   // a dropped trunk can always come back
+  if (!p) { toast('원래 자리가 꽉 찼거나 없어졌어요 — 자리를 비우고 다시 시도하세요'); return; }
+  st.nodes.push(...b.nodes); st.dropped.splice(i, 1); render();
+}
+
+// ---------- fragments: related words from the selected word's Wikipedia article (document order = relevance) ----------
+const cache = {};
+async function wiki(lang, params){
+  const u = new URL(`https://${lang}.wikipedia.org/w/api.php`);
+  for (const [k, v] of Object.entries({ format: 'json', origin: '*', formatversion: 2, ...params })) u.searchParams.set(k, v);
+  for (let tries = 0; ; tries++) {
+    const r = await fetch(u);
+    if (r.status === 429 && tries < 3) { await new Promise(ok => setTimeout(ok, 1000 * (+r.headers.get('retry-after') || 2 * (tries + 1)))); continue; } // Wikimedia rate limit
+    if (!r.ok) throw new Error(r.status); return r.json();
   }
 }
-
-// ---------- motion: drag with inertia, wheel, arrow keys ----------
-let raf = 0, down = null, moved = 0, lx, ly, lt;
-function loop() {
-  if (!down) { vx *= .94; vy *= .94; ox += vx; oy += vy; }
-  place();
-  raf = (down || Math.abs(vx) + Math.abs(vy) > .05) ? requestAnimationFrame(loop) : 0;
+// only accept an article that really is this word: an exact title or redirect (수면 -> 잠), else a search hit whose title contains it.
+// Full-text search alone drags in unrelated pages for phrases (기존에 중요했던 것들 -> 하노이).
+const squash = t => (t || '').replace(/\s+/g, '').toLowerCase();
+// only the same word, spacing aside: "3000년의 기다림" (a film) or "기다림 (드가)" (a painting) are not 기다림
+const sameWord = (title, term) => !/\(/.test(title) && squash(title) === squash(term);
+console.assert(sameWord('빛 공해', '빛공해') && !sameWord('3000년의 기다림', '기다림') && !sameWord('기다림 (드가)', '기다림') && !sameWord('우산과 양산', '우산'), 'sameWord self-check');
+async function matchTitle(lang, term){
+  const q = await wiki(lang, { action: 'query', titles: term, redirects: 1 });
+  const pg = q.query?.pages?.[0]; if (pg && !pg.missing && !pg.invalid) return pg.title;
+  const s = await wiki(lang, { action: 'query', list: 'search', srsearch: term, srlimit: 5 });
+  return (s.query?.search || []).map(r => r.title).find(t => sameWord(t, term)) || null;
 }
-const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+async function lookup(term){
+  if (cache[term]) return cache[term];
+  return cache[term] = (async () => {
+    for (const lang of ['ko', 'en']) {
+      const title = await matchTitle(lang, term); if (!title) continue;
+      const [p, e] = await Promise.all([wiki(lang, { action: 'parse', page: title, prop: 'links', section: 0, redirects: 1 }),
+        wiki(lang, { action: 'query', prop: 'extracts|pageimages', exintro: 1, explaintext: 1, exsentences: 3, piprop: 'thumbnail', pithumbsize: 160, titles: title, redirects: 1 })]);
+      return { lang, title, extract: e.query?.pages?.[0]?.extract || '', thumb: e.query?.pages?.[0]?.thumbnail?.source, words: cleanLinks((p.parse?.links || []).filter(l => l.ns === 0 && l.exists).map(l => l.title), term) };
+    }
+    return { words: [] };
+  })().catch(e => { delete cache[term]; console.warn(e); return { words: [] }; });
+}
+// shortcut: link titles are encyclopedic nouns; a real association source (an LLM, a Korean thesaurus) would give livelier words
+function cleanLinks(titles, term){
+  const seen = new Set();
+  return titles.map(t => t.replace(/\s*\(.*\)$/, '')).filter(t => {
+    if (seen.has(t) || t === term || t.length > 14 || /[:\/]|^\d|\d(년|월|일|세기)$|목록|^List of|^ISBN|웨이백 머신|국제 표준|디지털 객체 식별자|ArXiv|CiteSeerX|PubMed|펍메드|JSTOR|GeneCards|OMIM|UniProt|Ensembl|염색체|유전|단백질 정보|유니프롯|앙상블|염기쌍|동원체|동음이의|^영어$|^문화어$|위키데이터|위키미디어|인터넷 아카이브/i.test(t)) return false;
+    seen.add(t); return true; });
+}
+console.assert(cleanLinks(['1879년', '빛 공해 (환경)', '가로등', '나트륨등', '위키백과:정책'], '가로등').join() === '빛 공해,나트륨등', 'cleanLinks self-check');
 
-field.addEventListener('pointerdown', e => {
-  if (e.button) return;
-  down = e.target.closest('.t') || field;
-  moved = 0; lx = e.clientX; ly = e.clientY; lt = e.timeStamp; vx = vy = 0;
-  field.setPointerCapture(e.pointerId); kick();
+// "elsewhere" fragments: Wikipedia's similar articles (morelike) for a matched article, else articles mentioning a single word
+const sideCache = {};
+function sideHits(term, title){
+  if (!title) return Promise.resolve([]);   // a plain search drags in films, singers and namesakes
+  return sideCache[title] ||= wiki('ko', { action: 'query', list: 'search', srsearch: 'morelike:' + title, srlimit: 15 })
+    .then(s => cleanLinks((s.query?.search || []).map(r => r.title), term)).catch(() => (delete sideCache[title], []));
+}
+// jump questions: move the word to another place, time, person or scale
+const ASKS = ['자연에서는 어떻게?', '100년 전엔?', '아이가 쓴다면?', '노인이 쓴다면?', '반대로 하면?', '아예 없앤다면?', '다른 나라에선?',
+  '동물이라면?', '의식처럼 만들면?', '소리로 바꾸면?', '공공장소라면?', '여럿이 함께라면?', '가장 짜증 나는 순간은?', '몰래 하는 사람은?', '1000배 크다면?', '손바닥만 하다면?'];
+// associations: concrete things, habits, scenes and people around the word, in the context of its path
+// (free keyless text service; works for abstract phrases that Wikipedia can't take)
+const genCache = {};
+function parseGen(text){
+  const seen = new Set();
+  return String(text).split(/---|\*\*Sponsor/i)[0].split(/[,，、\n]|(?<=\?)\s+/).map(t => t.replace(/^[\s\d.)\-*•"'“”]+|["'“”.\s]+$/g, '').trim())
+    .filter(t => t.length >= 1 && t.length <= (t.endsWith('?') ? 22 : 14) && !/https?:|www\.|pollinations|광고|후원|sponsor/i.test(t) && !seen.has(t) && seen.add(t));
+}
+console.assert(parseGen('1. 손글씨, 종이 지도\n"전화번호부"\n눈금이 안 보이면? 외출 중 보관은?\n---\n광고 https://x.io').join() === '손글씨,종이 지도,전화번호부,눈금이 안 보이면?,외출 중 보관은?', 'parseGen self-check');
+// one call returns both: concrete associations, and questions that poke at who uses it and what gets in their way
+let nextGenAt = 0, genWaitUntil = 0;   // free tier: 1 reply per 45 s per IP
+// the waiting fragment counts down while we hold back for the rate limit
+setInterval(() => { const f = frags.find(f => f._k === 'wait'), s = Math.ceil((genWaitUntil - Date.now()) / 1000);
+  if (f) f.querySelector('span').textContent = s > 0 ? `떠올리는 중… ${s}초` : '떠올리는 중…'; }, 500);
+async function genFetch(prompt, id){
+  for (let tries = 0; tries < 3; tries++) {
+    const wait = nextGenAt - Date.now();
+    if (wait > 0) { genWaitUntil = nextGenAt; await new Promise(ok => setTimeout(ok, wait)); genWaitUntil = 0; }
+    if (fragFor !== id) throw new Error('stale');   // user picked another word while we waited
+    nextGenAt = Date.now() + 46000;
+    const r = await fetch('https://text.pollinations.ai/' + encodeURIComponent(prompt) + '?private=true', { signal: AbortSignal.timeout(25000) });
+    if (r.status === 402 || r.status === 429) { nextGenAt = Date.now() + ((+((await r.text()).match(/wait (\d+) sec/i) || [])[1] || 45) + 1) * 1000; continue; }
+    if (!r.ok) throw new Error(r.status); return r.text();
+  }
+  throw new Error('rate limit');
+}
+function genWords(n){
+  const path = pathOf(n).map(x => x.text.replace(/\s+/g, ' ')), key = path.join('>'), w = path[path.length - 1];
+  const prompt = `제품 디자인 아이디어 발상용. 맥락: ${path.join(' → ')}. "${w}"와 직접 관련된 손에 잡히는 물건·습관·장면·사람·상황 6개(뻔한 것 3개, 의외이거나 정반대인 것 3개, 각 2~8글자)와, "${w}"를 쓰거나 겪는 사람의 불편이나 제약을 찌르는 짧은 질문 2개(각 15자 이내, 물음표로 끝)를 모두 쉼표로만 구분해 한 줄로. 번호나 설명 없이.`;
+  return genCache[key] ||= genFetch(prompt, n.id).then(parseGen).catch(e => { delete genCache[key]; console.warn('gen', e.message); return []; });
+}
+
+let fragTok = 0;
+const ORDER = { gen: 0, word: 1, side: 2, ask: 3, wait: 4 };
+async function showFrags(n){
+  clearFrags(); if (!n) return; fragFor = n.id; const tok = ++fragTok;
+  const genP = genWords(n);   // slowest source: start first, its fragments join when they arrive
+  const info = await lookup(n.text), side = await sideHits(n.text, info.lang === 'ko' ? info.title : null); if (tok !== fragTok) return;
+  const used = new Set(st.nodes.map(x => x.text));
+  const pool = info.words.slice(0, 40).filter(w => !used.has(w));
+  const takeWords = k => { const out = []; while (pool.length && out.length < k) out.push(...pool.splice(Math.floor(Math.random() * Math.min(pool.length, 30)), 1)); return out; };
+  const words = takeWords(3);
+  const sides = side.filter(w => !used.has(w) && !words.includes(w) && w !== info.title);
+  addFrags(n, [...words.map(w => ({ w, k: 'word' })), ...sides.slice(0, 1).map(w => ({ w, k: 'side' })), { w: '떠올리는 중…', k: 'wait' }]);
+  const gen = await genP; if (tok !== fragTok) return;
+  frags.filter(f => f._k === 'wait').forEach(f => f.remove()); frags = frags.filter(f => f._k !== 'wait');
+  const have = new Set([...used, ...frags.map(f => f._w)]), fresh = gen.filter(w => !have.has(w) && w !== n.text);
+  const gw = fresh.filter(w => !w.endsWith('?')).slice(0, 6), ga = fresh.filter(w => w.endsWith('?')).slice(0, 2);
+  // if the association service is down, fall back to more article words and the stock questions so it's never nearly empty
+  addFrags(n, gw.length
+    ? [...gw.map(w => ({ w, k: 'gen' })), ...ga.map(w => ({ w, k: 'ask' }))]
+    : [...takeWords(3).map(w => ({ w, k: 'word' })), ...sides.slice(1, 3).map(w => ({ w, k: 'side' })), ...[...ASKS].sort(() => Math.random() - .5).slice(0, 2).map(w => ({ w, k: 'ask' }))]);
+}
+function addFrags(n, items){
+  items.forEach(({ w, k }, i) => {
+    const b = document.createElement('button'); b.className = 'frag ' + k; b.innerHTML = '<span></span>'; b.querySelector('span').textContent = w;
+    b._w = w; b._k = k; b.title = k === 'side' ? '이 단어와 비슷한 다른 곳' : k === 'ask' ? '이 관점으로 직접 써서 붙이기' : '연관 단어';
+    b.style.animationDelay = (-Math.random() * 6) + 's';
+    b.style.left = n.x + 'px'; b.style.top = n.y + 'px'; b.style.transitionDelay = (i * 35) + 'ms';   // burst out from the word
+    if (k === 'wait') b.disabled = true;
+    b.onclick = e => { e.stopPropagation(); if (k === 'wait') return;
+      if (k === 'ask') { lens = w; $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); render(); $('#in').focus(); return; } // a question becomes the lens for the next typed branch
+      b.remove(); frags = frags.filter(f => f !== b); add(w, n.id, lens, { x: n.x + b._dx, y: n.y + b._dy }); };
+    $('#world').appendChild(b); frags.push(b);
+  });
+  frags.sort((a, b) => ORDER[a._k] - ORDER[b._k]);
+  spreadFrags(n);
+  requestAnimationFrame(() => requestAnimationFrame(updateFrags));
+}
+// network layout: new fragments scatter around the word (right-biased, the parent sits left), then relax:
+// labels push each other apart and out of clouds, the summary card and the screen edges
+function spreadFrags(n){
+  const z = tcam.z, toW = (sx, sy) => ({ x: (sx - tcam.x) / z - n.x, y: (sy - tcam.y) / z - n.y });
+  const lo = toW(16, 60), hi = toW(innerWidth - 16, innerHeight - 175), R = n.parent ? 46 : 66;
+  const c = $('#card').classList.contains('on') && $('#card').getBoundingClientRect();
+  const obs = st.nodes.map(m => m.id === n.id ? { x: 0, y: 14, w: R + 30, h: R + 34 } : { x: m.x - n.x, y: m.y - n.y + 12, w: 62, h: 66 });
+  const boxes = [c, $('#memo').classList.contains('on') && $('#memo').getBoundingClientRect(), $('#tray').classList.contains('on') && $('#tray').getBoundingClientRect()];
+  for (const q of boxes) if (q) { const a = toW(q.left - 12, q.top - 12), b = toW(q.right + 12, q.bottom + 12); obs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: (b.x - a.x) / 2, h: (b.y - a.y) / 2 }); }
+  frags.forEach((b, i) => { b._bw = b.offsetWidth / 2 + 7; b._h = b.offsetHeight / 2 + 5; b._ay = 0;
+    if (b._dx == null) { const a = -2.2 + ((i * 2.399) % 4.4), r = R + 70 + (i % 4) * 42; b._dx = Math.cos(a) * r * 1.2; b._dy = Math.sin(a) * r * .85; } });
+  const out = (b, o) => { const ox = b._bw + o.w - Math.abs(b._dx - o.x), oy = b._h + o.h - Math.abs(b._dy - o.y);
+    if (ox <= 0 || oy <= 0) return; if (ox < oy) b._dx += Math.sign(b._dx - o.x || 1) * ox; else b._dy += Math.sign(b._dy - o.y || 1) * oy; };
+  for (let it = 0; it < 150; it++) frags.forEach((a, i) => {
+    for (let j = i + 1; j < frags.length; j++) { const b = frags[j], ox = a._bw + b._bw - Math.abs(a._dx - b._dx), oy = a._h + b._h - Math.abs(a._dy - b._dy);
+      if (ox <= 0 || oy <= 0) continue;
+      if (ox < oy) { const d = Math.sign(b._dx - a._dx || 1) * ox / 2; a._dx -= d; b._dx += d; } else { const d = Math.sign(b._dy - a._dy || 1) * oy / 2; a._dy -= d; b._dy += d; } }
+    obs.forEach(o => out(a, o));
+    a._dx = Math.min(Math.max(a._dx, lo.x + a._bw), hi.x - a._bw); a._dy = Math.min(Math.max(a._dy, lo.y + a._h), hi.y - a._h);
+  });
+}
+function updateFrags(){ const n = byId(fragFor), full = n && kids(n.id).length >= MAX;
+  frags.forEach(f => { if (n) { f.style.left = (n.x + f._dx) + 'px'; f.style.top = (n.y + f._dy) + 'px'; } f.classList.toggle('on', !full); f.disabled = full; }); }
+function clearFrags(){ fragTok++; frags.forEach(f => { f.classList.remove('on'); setTimeout(() => f.remove(), 400); }); frags = []; fragFor = null; }
+
+async function showCard(n){
+  const c = $('#card'); if (!n) { c.classList.remove('on'); return; }
+  const info = await lookup(n.text); if (st.sel !== n.id) return;
+  if (!info.title) { c.classList.remove('on'); return; }
+  c.innerHTML = '<h3></h3><p></p><a target="_blank" rel="noopener">위키백과에서 보기 ↗</a>';
+  c.querySelector('h3').textContent = info.title; c.querySelector('p').textContent = info.extract || '요약이 없어요.';
+  c.querySelector('a').href = `https://${info.lang}.wikipedia.org/wiki/${encodeURIComponent(info.title)}`;
+  c.classList.add('on');
+}
+
+// ---------- particle clouds: each word is a cloud shaped by its Wikipedia image, or by the word itself ----------
+const cv = $('#cv'), ctx = cv.getContext('2d'); let W, H, DPR;
+function resize(){ DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
+addEventListener('resize', resize); resize();
+const PER = 240, rt = new Map();
+const DISC = Array.from({ length: 4000 }, (_, i) => { const r = Math.sqrt((i + .5) / 4000), a = i * 2.39996; return [Math.cos(a) * r, Math.sin(a) * r, .55]; });
+const shapeCache = new Map();
+const getShape = key => { if (!shapeCache.has(key)) shapeCache.set(key, buildShape(key).catch(() => null)); return shapeCache.get(key); };
+const loadImg = src => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = no; im.src = src; });
+async function buildShape(key){
+  const N = 96, oc = document.createElement('canvas'); oc.width = oc.height = N;
+  const g = oc.getContext('2d', { willReadFrequently: true }), isImg = key[0] === 'i', isVec = key[0] === 'v';
+  if (isImg) { const im = await loadImg(key.slice(2)), sc = Math.max(N / im.width, N / im.height); g.drawImage(im, (N - im.width * sc) / 2, (N - im.height * sc) / 2, im.width * sc, im.height * sc); }
+  else if (isVec) { const im = await loadImg(key.slice(2)), sc = N * .74 / Math.max(im.width, im.height); g.drawImage(im, (N - im.width * sc) / 2, (N - im.height * sc) / 2, im.width * sc, im.height * sc); }
+  else { const t = key.slice(2), font = fs => `900 ${fs}px Pretendard,"Malgun Gothic",sans-serif`;
+    g.font = font(100); const fs = Math.min(N * .62, 100 * N * .9 / g.measureText(t).width);
+    g.font = font(fs); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, N / 2, N / 2 + fs * .06); }
+  const d = g.getImageData(0, 0, N, N).data, lum = new Float32Array(N * N), w = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) lum[i] = isImg ? (d[i*4] * .299 + d[i*4+1] * .587 + d[i*4+2] * .114) / 255 : d[i*4+3] / 255;
+  let bg = 0;
+  if (isImg) { let k = 0; for (let i = 0; i < N; i++) for (const j of [i, (N-1)*N + i, i*N, i*N + N-1]) { bg += lum[j]; k++; } bg /= k; }
+  let mx = 0, sum = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, r = Math.hypot(x - N/2 + .5, y - N/2 + .5) / (N/2);
+    w[i] = Math.pow(Math.abs(lum[i] - bg), 1.4) * (r > 1 ? 0 : r > .82 ? (1 - r) / .18 : 1); mx = Math.max(mx, w[i]); }
+  if (mx < .04) throw new Error('flat image');
+  const cum = new Float32Array(N * N); for (let i = 0; i < N * N; i++) cum[i] = sum += w[i];
+  return Array.from({ length: 1500 }, () => { const u = Math.random() * sum; let lo = 0, hi = N * N - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; cum[m] < u ? lo = m + 1 : hi = m; }
+    return [((lo % N) + Math.random()) / N * 2 - 1, (((lo / N) | 0) + Math.random()) / N * 2 - 1, .3 + .7 * w[lo] / mx]; });
+}
+function assign(r, base){
+  base ||= DISC; const off = Math.floor(Math.random() * base.length);
+  r.ps.forEach((p, i) => { const b = base[(off + i * 7) % base.length]; p.tx = b[0]; p.ty = b[1]; p.a = b[2]; });
+  const h = Math.max(.05, 1.6 * Math.sqrt(Math.PI / r.ps.length)), grid = new Map(), cell = (x, y) => x + ',' + y;
+  for (const p of r.ps) { const k = cell(Math.floor(p.tx / h), Math.floor(p.ty / h)); (grid.get(k) || grid.set(k, []).get(k)).push(p); }
+  for (const p of r.ps) { const gx = Math.floor(p.tx / h), gy = Math.floor(p.ty / h); let b1 = null, b2 = null, d1 = h * h, d2 = h * h;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const q of grid.get(cell(gx + dx, gy + dy)) || []) {
+      if (q === p) continue; const dd = (q.tx - p.tx) ** 2 + (q.ty - p.ty) ** 2;
+      if (dd < d1) { b2 = b1; d2 = d1; b1 = q; d1 = dd; } else if (dd < d2) { b2 = q; d2 = dd; } }
+    p.n1 = b1; p.n2 = b2; }
+}
+const norm = t => (t || '').replace(/\s+/g, '').toLowerCase();
+// shapes from free icons: the word's English Wikipedia title (via the Korean article's language link), searched on Iconify.
+// Permissive sets only (Apache-2.0 / MIT / CC0), so no on-screen credit is needed; outline styles read badly as particles
+const ICON_SETS = 'mdi,material-symbols,ic,ph,bi,fluent,healthicons,mingcute,ri,fa6-solid';
+const iconCache = {};
+function iconFor(info, term){
+  const k = info.title || term;
+  return iconCache[k] ||= (async () => {
+    let en = info.lang === 'en' ? info.title : /^[a-z][a-z \-]*$/i.test(term.trim()) ? term.trim() : null;
+    if (!en && info.lang === 'ko') en = (await wiki('ko', { action: 'query', prop: 'langlinks', lllang: 'en', titles: info.title })).query?.pages?.[0]?.langlinks?.[0]?.title;
+    if (!en) return null;
+    const q = en.replace(/\s*\(.*\)$/, ''), slug = q.toLowerCase().replace(/\s+/g, '-'), sets = ICON_SETS.split(',');
+    const r = await fetch('https://api.iconify.design/search?' + new URLSearchParams({ query: q, limit: 60, prefixes: ICON_SETS })).then(r => r.json());
+    // an icon named exactly like the word wins, then the set order above (mdi's bold glyphs make the clearest particle shapes)
+    const rank = i => (i.split(':')[1] === slug ? 0 : 100) + sets.indexOf(i.split(':')[0]);
+    const pick = (r.icons || []).filter(i => !/outline|-line|light|twotone|duotone|thin/.test(i)).sort((a, b) => rank(a) - rank(b))[0];
+    return pick ? 'https://api.iconify.design/' + pick.replace(':', '/') + '.svg?height=96' : null;
+  })().catch(() => null);
+}
+function ensureRt(n, origin){
+  if (rt.has(n.id)) return rt.get(n.id);
+  const from = origin || rt.get(n.parent) || { x: n.x || 0, y: n.y || 0 };
+  const r = { x: from.x, y: from.y, R: n.parent ? 46 : 66, rot: 0, seed: Math.random() * 9,
+    ps: Array.from({ length: PER }, () => ({ x: from.x + (Math.random() - .5) * 16, y: from.y + (Math.random() - .5) * 16, vx: (Math.random() - .5) * 8, vy: (Math.random() - .5) * 8, s: Math.random(), tx: 0, ty: 0, a: .5, z: 0 })) };
+  rt.set(n.id, r); assign(r, null);
+  (async () => {
+    const info = await lookup(n.text);
+    // only trust the article's picture when the article really is this word (avoids e.g. 자취 -> the maths "locus")
+    const same = info.title && (norm(info.title).includes(norm(n.text)) || norm(n.text).includes(norm(info.title)));
+    const icon = await iconFor(info, n.text);   // icon, then the article's picture, then the word itself
+    const base = (icon && await getShape('v:' + icon)) || (same && info.thumb && await getShape('i:' + info.thumb)) || await getShape('t:' + n.text.slice(0, 6));
+    if (rt.get(n.id) === r) assign(r, base);
+  })();
+  return r;
+}
+
+let time = 0;
+function frame(t){
+  time = t / 1000;
+  for (const k of ['x', 'y', 'z']) cam[k] += (tcam[k] - cam[k]) * .1;
+  $('#world').style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.z})`;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(0, 0, W, H);   // motion trails
+  ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * cam.x, DPR * cam.y);
+  for (const n of st.nodes) { const r = ensureRt(n); const k = drag?.on && drag.id === n.id ? .5 : .1; r.x += ((n.x || 0) - r.x) * k; r.y += ((n.y || 0) - r.y) * k;
+    if (r.el) { r.el.style.left = r.x + 'px'; r.el.style.top = r.y + 'px'; } }
+  // branches: thin curves from cloud edge to cloud edge
+  ctx.lineWidth = 1 / cam.z;
+  const pt = (r, k) => r.ps[k % r.ps.length], hair = (al, fn) => { ctx.strokeStyle = 'rgba(20,20,20,' + al + ')'; ctx.beginPath(); fn(); ctx.stroke(); };
+  ctx.lineWidth = .5 / cam.z;
+  const live = st.nodes.map(n => rt.get(n.id)).filter(Boolean);
+  hair(.035, () => live.forEach((a, i) => live.forEach((b, j) => { if (j <= i) return;
+    for (let k = 0; k < 7; k++) { const p = pt(a, k * 67 + j * 13), q = pt(b, k * 41 + i * 29); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } })));
+  for (const lit of [false, true]) hair(lit ? .16 : .08, () => { for (const n of st.nodes) { if (!n.parent || litPath.has(n.id) !== lit) continue;
+    const a = rt.get(n.parent), b = rt.get(n.id); if (!a || !b) continue;
+    for (let k = 0; k < (lit ? 36 : 24); k++) { const p = pt(a, k * 61 + 7), q = pt(b, k * 43 + 11); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); } } });
+  const fn = byId(fragFor), fr = fn && rt.get(fn.id);
+  if (fr) {
+    const pts = frags.filter(f => f.classList.contains('on') && f._dx != null).map(f => [fn.x + f._dx, fn.y + f._dy + f._ay]);
+    hair(.06, () => pts.forEach(([x, y], i) => {
+      for (let k = 0; k < 18; k++) { const p = pt(fr, i * 37 + k * 53); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); }
+      live.forEach((o, j) => { if (o === fr || (i + j) % 3) return; for (let k = 0; k < 3; k++) { const p = pt(o, i * 19 + k * 71); ctx.moveTo(p.x, p.y); ctx.lineTo(x, y); } }); }));
+    hair(.1, () => pts.forEach(([x, y], i) => pts.map(([u, v], j) => [j, (u - x) ** 2 + (v - y) ** 2]).filter(([j]) => j !== i).sort((a, b) => a[1] - b[1]).slice(0, 3)
+      .forEach(([j]) => { ctx.moveTo(x, y); ctx.lineTo(pts[j][0], pts[j][1]); })));
+  }
+  ctx.lineWidth = 1 / cam.z;
+  const rr = 60 / cam.z;
+  for (const n of st.nodes) {
+    const r = rt.get(n.id); if (!r) continue;
+    const focus = n.id === st.sel, dim = st.sel && !litPath.has(n.id);
+    // idle clouds turn and breathe like 3D blobs; the selected one flattens so its shape reads
+    r.rot += ((focus ? 0 : Math.sin(time * .35 + r.seed) * .75) - r.rot) * .04;
+    const cs = Math.cos(r.rot), sn = Math.sin(r.rot);
+    r.h = (r.h || 0) + ((n.id === hoverId ? 1 : 0) - (r.h || 0)) * .15; const big = r.R * (1 + .1 * r.h);
+    for (const p of r.ps) {
+      const z = Math.sqrt(Math.max(0, 1 - p.tx * p.tx - p.ty * p.ty)), wob = focus ? 1 : 1 + .08 * Math.sin(Math.atan2(p.ty, p.tx) * 3 + time * .9 + r.seed);
+      p.z = -p.tx * sn + z * cs;
+      const amp = focus ? .3 : 1.4, k0 = time * .8 + p.s * 40;
+      const tx = r.x + (p.tx * cs + (z - .67) * sn) * wob * big + Math.sin(k0 + p.ty * 4) * amp, ty = r.y + p.ty * wob * big + Math.cos(k0 * 1.1 + p.tx * 4) * amp;
+      const k = .006 + .014 * p.s; p.vx += (tx - p.x) * k; p.vy += (ty - p.y) * k;
+      const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
+      if (d2 < rr * rr) { const d = Math.sqrt(d2) || 1, f = (1 - d / rr) * (d > 12 / cam.z ? -.5 : .25); p.vx += dx / d * f; p.vy += dy / d * f; } // magnet toward the cursor
+      p.vx *= .86; p.vy *= .86; p.x += p.vx; p.y += p.vy;
+    }
+    const maxL = r.R * .45, fade = (dim ? .35 : 1) * (focus ? 1 : .4 + .6 * r.h);
+    for (const [lo, hi, al, lw] of [[0, .45, .1, .5], [.45, .75, .26, .8], [.75, 2, .7, 1.3]]) {
+      ctx.beginPath();
+      for (const p of r.ps) for (const q of [p.n1, p.n2]) { if (!q) continue; const w = Math.min(p.a, q.a);
+        if (w < lo || w >= hi || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) > maxL) continue; ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
+      ctx.strokeStyle = `rgba(20,20,20,${al * fade})`; ctx.lineWidth = lw / cam.z; ctx.stroke();
+    }
+    ctx.fillStyle = '#141414';
+    for (const p of r.ps) { const depth = .55 + .45 * (p.z + 1) / 2, s = (.5 + 1.5 * p.a * p.a) * depth / cam.z;
+      ctx.globalAlpha = (.25 + .75 * p.a) * depth * fade; ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2); }
+    ctx.globalAlpha = 1;
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- input ----------
+$('#lenses').innerHTML = '<i class="pill" aria-hidden="true"></i>' + LENSES.map(l => `<button aria-pressed="false">${l}</button>`).join('');
+$('#lenses').onclick = e => { const b = e.target.closest('button'); if (!b) return;
+  lens = lens === b.textContent ? null : b.textContent;
+  $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x.textContent === lens)); render(); $('#in').focus(); };
+$('#in').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const v = e.target.value; e.target.value = ''; add(v, st.sel, lens);
+  if (lens) { lens = null; $('#lenses').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); render(); } // a lens tags one branch, not every one after it
 });
-field.addEventListener('pointermove', e => {
-  if (!down) return;
-  const dx = e.clientX - lx, dy = e.clientY - ly, dt = Math.max(1, e.timeStamp - lt);
-  ox += dx; oy += dy; moved += Math.abs(dx) + Math.abs(dy);
-  vx = dx / dt * 16; vy = dy / dt * 16; lx = e.clientX; ly = e.clientY; lt = e.timeStamp;
-  if (moved > 6) field.classList.add('drag');
+$('#world').addEventListener('click', e => {
+  const x = e.target.closest('.x'), el = e.target.closest('.node');
+  if (x) { e.stopPropagation(); drop(el.dataset.id); return; }
+  if (el && (e.target.closest('.pk') || e.shiftKey)) { e.stopPropagation(); togglePick(el.dataset.id); return; }
+  if (justDragged) { justDragged = false; return; }
+  if (el && el.dataset.id !== st.sel) select(el.dataset.id);
+  else if (el && document.documentElement.classList.contains('touch') && e.target.closest('span')) el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 });
-const up = e => {
-  if (!down) return;
-  const hit = down; down = null; field.classList.remove('drag');
-  if (e.timeStamp - lt > 80) vx = vy = 0;   // held still before letting go: no fling
-  if (moved < 6 && hit !== field) open(hit); else kick();
+$('#world').addEventListener('dblclick', e => {
+  const el = e.target.closest('.node'); if (!el) return; const n = byId(el.dataset.id), sp = el.querySelector('span');
+  const inp = document.createElement('input'); inp.value = n.text; sp.replaceWith(inp); inp.focus(); inp.select();
+  const done = ok => { if (ok && inp.value.trim()) n.text = inp.value.trim(); inp.replaceWith(sp); render(); };
+  inp.onkeydown = k => { if (k.key === 'Enter' && !k.isComposing) done(true); if (k.key === 'Escape') done(false); };
+  inp.onblur = () => done(true);
+});
+$('#world').addEventListener('keydown', e => { const el = e.target.closest('.node'); if (!el || e.target.tagName === 'INPUT') return;
+  if (e.key === 'Enter') select(el.dataset.id); if (e.key === 'Delete') drop(el.dataset.id); });
+$('#drawer').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) restore(+b.dataset.i); };
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('#duo').classList.contains('on')) { $('#duo').classList.remove('on'); return; } if (!/INPUT|TEXTAREA/.test(e.target.tagName)) deselect(); });
+$('#copy').onclick = async () => {
+  if (!st.nodes.length) return;
+  const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + (n.lens ? `[${n.lens}] ` : '') + n.text + (n.memo ? ' — ' + n.memo.replace(/\s+/g, ' ') : '')); kids(n.id).forEach(k => walk(k, d + 1)); };
+  roots().forEach(r => walk(r, 0));
+  if (st.ideas.length) lines.push('', '합친 아이디어:', ...st.ideas.map(x => `- ${x.a} × ${x.b}: ${x.text}`));
+  const sel = byId(st.sel); if (sel && sel.parent) lines.push('', '경로: ' + pathOf(sel).map(n => n.text).join(' → '));
+  try { await navigator.clipboard.writeText(lines.join('\n')); toast('마인드맵을 글로 복사했어요'); } catch (e) { toast('복사가 막혔어요'); }
 };
-field.addEventListener('pointerup', up); field.addEventListener('pointercancel', up);
-// pointer taps open via pointerup; keyboard Enter (detail 0) opens here
-field.addEventListener('click', e => { const t = e.target.closest('.t'); if (t) { e.preventDefault(); if (e.detail === 0) open(t); } });
-addEventListener('wheel', e => { e.preventDefault(); vx = vy = 0; ox -= e.deltaX; oy -= e.deltaY; place(); }, { passive: false });
-addEventListener('keydown', e => {
-  const k = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
-  if (k) { e.preventDefault(); vx = k[0] * 14; vy = k[1] * 14; kick(); }
-});
 
-// ---------- opening a tile: it grows to fill the screen, then the next page fades in ----------
-let leaving = false;
-function open(t) {
-  if (leaving) return; leaving = true;
-  const r = t.firstChild.getBoundingClientRect(), z = t.firstChild.cloneNode(true);
-  z.id = 'zoom'; z.style.cssText += `;opacity:1;scale:1;transition:none`;
-  document.body.appendChild(z); document.body.classList.add('leaving');
-  z.animate([{ left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' },
-             { left: '0px', top: '0px', width: innerWidth + 'px', height: innerHeight + 'px' }],
-            { duration: 650, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' });
-  setTimeout(() => $('#wipe').style.opacity = 1, 560);
-  setTimeout(() => location.href = t.href, 820);
+// ---------- pan / zoom ----------
+const stage = $('#stage'); let pan = null, pinch = null; const fingers = new Map();
+stage.addEventListener('pointerdown', e => { fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, x: cam.x, y: cam.y, z: cam.z };
+    pan = null; drag = null; stage.classList.remove('drag'); } }, true);   // capture: fingers on words count too
+addEventListener('pointermove', e => { if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (!pinch || fingers.size < 2) return;
+  const [a, b] = [...fingers.values()], z = Math.min(2, Math.max(.4, pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  cam.x = mx - (pinch.mx - pinch.x) / pinch.z * z; cam.y = my - (pinch.my - pinch.y) / pinch.z * z; cam.z = z; applyCam(); }, true);
+const lift = e => { if (!fingers.delete(e.pointerId)) return; if (pinch && !fingers.size) { pinch = null; justDragged = true; setTimeout(() => justDragged = false, 0); } };   // the lift after a pinch is not a tap
+addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true);
+console.assert((() => { const p = { mx: 100, my: 50, x: 20, y: 10, z: 1 }, z = 2, wx = (p.mx - p.x) / p.z; return p.mx - wx * z === -60; })(), 'pinch self-check');
+stage.addEventListener('pointerdown', e => { if (pinch || e.target.closest('.node,.frag')) return; pan = { id: e.pointerId, x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; try { stage.setPointerCapture(e.pointerId); } catch (_) {} stage.classList.add('drag'); });
+stage.addEventListener('pointercancel', () => { pan = null; stage.classList.remove('drag'); });
+stage.addEventListener('pointermove', e => { mouse.x = (e.clientX - cam.x) / cam.z; mouse.y = (e.clientY - cam.y) / cam.z; if (!pan || e.pointerId !== pan.id) return; pan.moved ||= Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4; cam.x = pan.cx + e.clientX - pan.x; cam.y = pan.cy + e.clientY - pan.y; applyCam(); });
+stage.addEventListener('pointerup', () => { stage.classList.remove('drag'); if (pan && !pan.moved && st.sel) deselect(); pan = null; });   // a plain click on empty space zooms back out
+// drag a word to move it (and its branches) anywhere
+let drag = null, justDragged = false, hoverId = null;
+$('#world').addEventListener('pointerover', e => { hoverId = e.target.closest('.node')?.dataset.id || null; });
+$('#world').addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.node')) hoverId = null; });
+$('#world').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.node'); if (pinch || !el || e.target.closest('.x,.pk,input')) return;
+  const n = byId(el.dataset.id); drag = { id: n.id, pid: e.pointerId, sx: e.clientX, sy: e.clientY, ox: n.ox || 0, oy: n.oy || 0, on: false };
+});
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return; const n = byId(drag.id); if (!n) { drag = null; return; }
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!drag.on && Math.hypot(dx, dy) < 5) return;
+  drag.on = true; n.ox = drag.ox + dx / cam.z; n.oy = drag.oy + dy / cam.z; layout(); updateFrags(); stage.classList.add('drag');
+});
+const dragEnd = () => { if (drag?.on) { justDragged = true; setTimeout(() => justDragged = false, 0); render(); } drag = null; stage.classList.remove('drag'); };
+addEventListener('pointerup', dragEnd); addEventListener('pointercancel', dragEnd);
+function glide(p, b){
+  if (!b) { p.style.opacity = '0'; p._x = null; return; }
+  const x = b.offsetLeft, w = b.offsetWidth, y = b.offsetTop, h = b.offsetHeight, jump = p._x == null || p._y !== y;
+  clearTimeout(p._t); Object.assign(p.style, { opacity: '1', top: y + 'px', height: h + 'px' });
+  const l = jump ? x : Math.min(x, p._x), r = jump ? x + w : Math.max(x + w, p._x + p._w);
+  p.style.left = l + 'px'; p.style.width = r - l + 'px';
+  if (l !== x || r !== x + w) p._t = setTimeout(() => { p.style.left = x + 'px'; p.style.width = w + 'px'; }, 130);
+  p._x = x; p._w = w; p._y = y;
 }
-// header links leave with the same white wipe
-for (const a of document.querySelectorAll('a.ui, .ui a')) a.addEventListener('click', e => {
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-  e.preventDefault(); document.body.classList.add('leaving'); $('#wipe').style.opacity = 1; setTimeout(() => location.href = a.href, 260);
-});
-addEventListener('pageshow', e => { if (e.persisted) { leaving = false; document.body.classList.remove('leaving'); $('#wipe').style.opacity = 0; $('#zoom')?.remove(); } });
+stage.addEventListener('wheel', e => { e.preventDefault(); const z = Math.min(2, Math.max(.4, cam.z * Math.exp(-e.deltaY * .0015)));
+  cam.x = e.clientX - (e.clientX - cam.x) * z / cam.z; cam.y = e.clientY - (e.clientY - cam.y) * z / cam.z; cam.z = z; applyCam(); }, { passive: false });
 
-let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(build, 150); });
-build();
-requestAnimationFrame(() => requestAnimationFrame(() => {
-  document.body.classList.add('ready');
-  setTimeout(() => document.body.classList.add('settled'), 1800);
-}));
+// ---------- flow: 1 topic → 2 pull words → 3 combine → 4 sketch (sketch.html) ----------
+const BOARDS = 'deepfield.boards.v1', SK = 'deepfield.sketch.v1';
+const HINTS = { 1: '주제를 쓰고 Enter', 2: '단어를 눌러 펼치고, 걸리는 건 ＋로 담아요', 3: '두 개를 골라 한 줄 아이디어로' };
+let step = 0;
+const boards = () => { try { return JSON.parse(localStorage.getItem(BOARDS) || '[]'); } catch (e) { return []; } };
+const clean = () => ({ ...st, sel: null, nodes: st.nodes.map(({ _el, ...n }) => n) });
+// put the current board on the shelf; false (and nothing cleared) if storage is full
+function shelve(){
+  if (!st.nodes.length) return true;
+  const list = boards(); list.unshift({ id: uid(), topic: root()?.text || '', at: Date.now(), map: clean(), sketch: localStorage.getItem(SK) });
+  try { localStorage.setItem(BOARDS, JSON.stringify(list)); return true; } catch (e) { toast('저장 공간이 꽉 찼어요 — 지난 판을 몇 개 지워 주세요'); return false; }
+}
+function fresh(word){
+  if (!shelve()) return;
+  st = { nodes: [], dropped: [], sel: null, picked: [], ideas: [] }; localStorage.removeItem(SK);
+  clearFrags(); [...$('#world').querySelectorAll('.node')].forEach(e => e.remove()); rt.clear();
+  add(word, null); go(2);
+}
+function reopen(i){
+  const list = boards(), b = list[i]; if (!b) return;
+  if (!st.nodes.length) {} else { const cur = { id: uid(), topic: root()?.text || '', at: Date.now(), map: clean(), sketch: localStorage.getItem(SK) }; list.splice(i, 1, cur); }
+  if (!st.nodes.length) list.splice(i, 1);
+  try { localStorage.setItem(BOARDS, JSON.stringify(list)); localStorage.setItem(KEY, JSON.stringify(b.map)); if (b.sketch) localStorage.setItem(SK, b.sketch); else localStorage.removeItem(SK); }
+  catch (e) { toast('저장 공간이 꽉 찼어요'); return; }
+  location.hash = '#2'; location.reload();
+}
+const when = t => { const d = (Date.now() - t) / 864e5; return d < 1 ? '오늘' : d < 2 ? '어제' : Math.floor(d) + '일 전'; };
+function renderBoards(){
+  const list = boards(), el = $('#boards'); el.innerHTML = '';
+  if (!st.nodes.length && !list.length) return;
+  el.innerHTML = '<h2>이어서 하기</h2><ul></ul>'; const ul = el.querySelector('ul');
+  const row = (topic, meta, fn, cur) => { const li = document.createElement('li'); if (cur) li.className = 'cur'; const b = document.createElement('button');
+    b.innerHTML = '<span></span><small></small>'; b.firstChild.textContent = topic; b.lastChild.textContent = meta; b.onclick = fn; li.append(b); ul.append(li); };
+  if (st.nodes.length) row(root()?.text || '지금 판', `지금 판 · 단어 ${st.nodes.length} · 아이디어 ${st.ideas.length}`, () => go(2), true);
+  list.forEach((b, i) => row(b.topic, `${when(b.at)} · 단어 ${b.map.nodes.length} · 아이디어 ${(b.map.ideas || []).length}`, () => reopen(i)));
+}
+$('#topic').addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || !e.target.value.trim()) return; fresh(e.target.value); e.target.value = ''; });
+
+// step 3
+let mix = [];
+const jo = (w, withC, noC) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? withC : noC); };
+console.assert(jo('여행', '과', '와') === '여행과' && jo('빨래', '과', '와') === '빨래와', 'josa self-check');
+function renderS3(){
+  const ps = st.picked.map(byId).filter(Boolean); mix = mix.filter(id => ps.some(n => n.id === id));
+  const cards = $('#cards'); cards.innerHTML = '';
+  if (!ps.length) cards.innerHTML = '<p class="empty">아직 담은 단어가 없어요. 뽑기에서 ＋로 담아 오세요.</p>';
+  ps.forEach((n, i) => { const b = document.createElement('button'), k = mix.indexOf(n.id); b.style.position = 'relative'; b.style.animationDelay = i * 40 + 'ms';
+    b.setAttribute('aria-pressed', k >= 0); if (k >= 0) b.dataset.n = k + 1;
+    b.textContent = n.text; const s = document.createElement('small'); s.textContent = pathOf(n).slice(0, -1).map(x => x.text).join(' → ') || '주제'; b.append(s);
+    b.onclick = () => { mix = mix.includes(n.id) ? mix.filter(x => x !== n.id) : [...mix, n.id].slice(-2); renderS3(); if (mix.length === 2) $('#mix input')?.focus(); };
+    cards.append(b); });
+  const m = $('#mix'), [A, B] = mix.map(byId);
+  m.classList.toggle('on', !!(A && B));
+  if (A && B) {
+    m.innerHTML = '<h3><span></span><i>×</i><span></span></h3><div class="asks"></div><input aria-label="합친 아이디어" placeholder="둘을 합친 아이디어 한 줄 → Enter">';
+    const sp = m.querySelectorAll('h3 span'); sp[0].textContent = A.text; sp[1].textContent = B.text;
+    const asks = [`${A.text}의 핵심을 ${B.text}에 옮기면?`, `${jo(A.text, '과', '와')} ${jo(B.text, '이', '가')} 한 장면에 있다면?`, `${A.text}의 약점을 ${jo(B.text, '이', '가')} 메운다면?`];
+    const inp = m.querySelector('input');
+    asks.forEach(q => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => { inp.value = q.replace(/\?$/, ' → '); inp.focus(); }; m.querySelector('.asks').append(b); });
+    inp.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing || !inp.value.trim()) return;
+      st.ideas.unshift({ a: A.text, b: B.text, text: inp.value.trim(), star: true }); inp.value = ''; save(); renderIdeas(); document.querySelector('#steps a[data-s="4"]').classList.remove('off'); };
+  }
+  renderIdeas();
+}
+function renderIdeas(){
+  const ul = $('#ideas'); ul.innerHTML = '';
+  if (!st.ideas.length) { ul.innerHTML = '<li class="empty" style="border:0">합친 아이디어가 여기 쌓여요.</li>'; return; }
+  st.ideas.forEach((x, i) => { const li = document.createElement('li'); li.className = x.star ? 'on' : '';
+    li.innerHTML = '<button class="star" aria-label="별표"></button><p><small></small><span></span></p><button class="draw">그리기 →</button>';
+    const s = li.querySelector('.star'); s.textContent = x.star ? '★' : '☆'; s.setAttribute('aria-pressed', !!x.star);
+    li.querySelector('small').textContent = `${x.a} × ${x.b}`; li.querySelector('span').textContent = x.text;
+    s.onclick = () => { x.star = !x.star; save(); renderIdeas(); ul.children[i].querySelector('.star').classList.add('pop'); };
+    li.querySelector('.draw').onclick = () => { x.star = true; save(); location.href = 'sketch.html?i=' + i; };
+    ul.append(li); });
+}
+$('#back2').onclick = () => go(2);
+$('#copy').onclick = async () => {
+  if (!st.nodes.length) return;
+  const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + n.text); kids(n.id).forEach(k => walk(k, d + 1)); };
+  roots().forEach(r => walk(r, 0));
+  if (st.ideas.length) lines.push('', '아이디어:', ...st.ideas.map(x => `- ${x.star ? '★ ' : ''}${x.a} × ${x.b}: ${x.text}`));
+  try { await navigator.clipboard.writeText(lines.join('\n')); toast('글로 복사했어요'); } catch (e) { toast('복사가 막혔어요'); }
+};
+$('#next').onclick = () => go(3);
+
+// 10-minute focus timer for step 2
+let tEnd = 0, tInt = 0;
+$('#timer').onclick = () => { const b = $('#timer');
+  if (tEnd) { tEnd = 0; clearInterval(tInt); b.textContent = '10분'; b.setAttribute('aria-pressed', false); return; }
+  tEnd = Date.now() + 600000; b.setAttribute('aria-pressed', true);
+  const tick = () => { const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); b.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (!s) { clearInterval(tInt); tEnd = 0; b.textContent = '10분'; b.setAttribute('aria-pressed', false); toast('10분 끝 — 담은 단어로 합쳐 볼까요?'); } };
+  tick(); tInt = setInterval(tick, 1000); };
+
+function go(s){
+  if (s >= 2 && !st.nodes.length) s = 1;
+  step = s; history.replaceState(null, '', '#' + s);
+  $('#s1').classList.toggle('on', s === 1); $('#s3').classList.toggle('on', s === 3);
+  document.querySelectorAll('#steps a').forEach(a => { const n = +a.dataset.s; if (n === s) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+    a.classList.toggle('off', n > 1 && !st.nodes.length || n === 4 && !st.ideas.length); });
+  $('#go3').style.display = s === 2 ? '' : 'none';
+  $('#hint').textContent = HINTS[s];
+  glide($('#steps .pill'), $('#steps [aria-current]'));
+  if (s === 1) { renderBoards(); setTimeout(() => $('#topic').focus(), 50); }
+  if (s === 2) $('#in').focus();
+  if (s === 3) { deselect(); renderS3(); }
+}
+document.querySelector('#steps').addEventListener('click', e => { const a = e.target.closest('a'); if (!a || +a.dataset.s === 4) return; e.preventDefault(); go(+a.dataset.s); });
+document.querySelector('#steps a[data-s="4"]').addEventListener('click', e => { const i = st.ideas.findIndex(x => x.star); if (i >= 0) { e.preventDefault(); location.href = 'sketch.html?i=' + i; } });
+
+render();
+if (byId(st.sel)) select(st.sel); else if (root()) centerOn(root()); else { cam.x = innerWidth * .38; cam.y = innerHeight * .45; applyCam(); }
+Object.assign(cam, tcam); requestAnimationFrame(frame);
+go(+location.hash.slice(1) || (st.nodes.length ? 2 : 1));
+document.fonts?.ready.then(() => { const p = $('#steps .pill'); p._x = null; glide(p, $('#steps [aria-current]')); });
+}
 </script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Deepfield Sketch — 고른 단어로 아이디어 스케치</title>
+<title>그리기 — 아이디어 스케치</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -25,6 +25,23 @@ button{transition:background .15s,border-color .15s,color .25s,scale .15s var(--
 #tools [data-t][aria-pressed=true]{background:transparent;border-color:transparent;color:var(--fg);font-weight:600}
 #tools [data-t][aria-pressed=false]:hover{background:#0000000a}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@view-transition{navigation:auto}
+#steps{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:6;display:flex;gap:2px;background:#efefedf2;border:1px solid #0000000d;border-radius:999px;padding:4px;view-transition-name:steps}
+#steps a{position:relative;font-size:13px;color:var(--dim);text-decoration:none;padding:6px 14px;border-radius:999px;white-space:nowrap;transition:color .25s}
+#steps a b{font-weight:600;margin-right:5px;font-size:11px}
+#steps a:hover{color:var(--fg)}#steps a[aria-current=step]{color:var(--fg);font-weight:600}
+#steps a.off{pointer-events:none;opacity:.45}
+#hint{position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:5;font-size:12.5px;color:var(--dim);white-space:nowrap;pointer-events:none;view-transition-name:hint}
+@media (max-width:600px){#steps{top:8px}#steps a{padding:6px 10px;font-size:12px}#steps a b{display:none}#hint{top:50px;font-size:12px;white-space:normal;width:calc(100vw - 32px);text-align:center}}
+#steps .pill{position:absolute}
+/* only what an idea sketch needs: select, pen, box, oval, text, eraser */
+#tools [data-t="arrow"],#iconBtn,#fix{display:none!important}
+#idea{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:4;max-width:min(640px,calc(100vw - 40px));text-align:center;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.3;view-transition-name:idea}
+#idea small{display:block;font-size:12px;font-weight:500;color:var(--dim);margin-bottom:4px;letter-spacing:0}
+#idea:empty{display:none}
+#done{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:600}
+@media (max-width:1000px){body #acts{top:auto;bottom:72px}}
+@media (max-width:600px){#idea{top:74px;font-size:16px}body #acts{bottom:64px;top:auto}}
 button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .cap{letter-spacing:.04em;font-size:12px;font-weight:500;color:var(--dim)}
@@ -82,7 +99,7 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
 </head>
 <body>
 <div id="board"><canvas id="cv" aria-label="스케치 판"></canvas><div id="sel"></div></div>
-<div id="brand"><b>DEEPFIELD SKETCH</b><a href="map.html">← 맵으로</a><a href="guide.html">사용법</a></div>
+<nav id="steps" aria-label="단계"><i class="pill" aria-hidden="true"></i><a href="index.html#1" data-s="1"><b>1</b>주제</a><a href="index.html#2" data-s="2"><b>2</b>뽑기</a><a href="index.html#3" data-s="3"><b>3</b>합치기</a><a href="sketch.html" data-s="4" aria-current="step"><b>4</b>그리기</a></nav><p id="hint"></p><h2 id="idea"></h2>
 <div id="tools" class="still" role="toolbar" aria-label="스케치 도구">
   <i class="pill" aria-hidden="true"></i>
   <button data-t="select" aria-pressed="false" title="눌러 고르고, 끌어서 옮기거나 손잡이로 크기 조절">선택<kbd>V</kbd></button>
@@ -99,9 +116,10 @@ html{-webkit-tap-highlight-color:transparent}button{touch-action:manipulation}
 <div id="acts">
   <button id="lock" aria-pressed="false" title="네모·원·크기 조절을 정비율로 (키보드의 Shift 대신)">비율 고정</button>
   <button id="fix" aria-pressed="true">보정 · 낙서</button>
-  <button id="undo" title="Ctrl+Z · 다시 하기 Ctrl+Shift+Z">되돌리기</button>
+  <button id="undo" title="되돌리기 Ctrl+Z · 다시 하기 Ctrl+Shift+Z" aria-label="되돌리기">↶</button>
   <button id="wipe">비우기</button>
-  <button id="png">이미지로 저장</button>
+  <button id="png" title="이미지로 저장">저장</button>
+  <button id="done">다 그렸어요 ✓</button>
 </div>
 <aside id="side"></aside>
 <aside id="icons" aria-label="아이콘"></aside>
@@ -129,6 +147,12 @@ for (const n of picked) {
   m.className = 'note'; m.textContent = n.memo || ''; side.append(h, t, m);
 }
 const ideas = map.ideas || [];
+// the idea being drawn: ?i= from step 3, else the first starred one
+{ const qi = +new URLSearchParams(location.search).get('i'), x = ideas[qi] || ideas.find(y => y.star) || ideas[0];
+  if (x) { $('#idea').innerHTML = '<small></small><span></span>'; $('#idea small').textContent = `${x.a} × ${x.b}`; $('#idea span').textContent = x.text; } }
+$('#hint').textContent = '간단하게 — 네모·원·펜으로 모양, 글로 이름표';
+$('#done').onclick = () => { save(); location.href = 'index.html#3'; };
+document.fonts?.ready.then(() => glide($('#steps .pill'), $('#steps [aria-current]')));
 if (ideas.length) { const c = document.createElement('p'); c.className = 'cap'; c.style.marginTop = '18px'; c.textContent = '합친 아이디어'; side.append(c);
   for (const x of ideas) { const p = document.createElement('p'); p.className = 'idea'; p.textContent = `${x.a} × ${x.b} — ${x.text}`; side.append(p); } }
 
@@ -342,8 +366,8 @@ addEventListener('pointerup', makeEnd); addEventListener('pointercancel', makeEn
 addEventListener('keydown', e => { if (e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel != null) { e.preventDefault(); delSel(); }
   if (e.key === 'Escape') { sel = null; showSel(); }
-  const k = e.key.toLowerCase(); if (k === 'i') { $('#iconBtn').click(); return; }
-  const t = { v: 'select', p: 'pen', e: 'erase', t: 'text', r: 'box', o: 'oval', a: 'arrow' }[k]; if (t) document.querySelector(`[data-t="${t}"]`).click(); });
+  const k = e.key.toLowerCase();
+  const t = { v: 'select', p: 'pen', e: 'erase', t: 'text', r: 'box', o: 'oval' }[k]; if (t) document.querySelector(`[data-t="${t}"]`).click(); });
 
 // ---------- tags: move by dragging, double-click to edit, empty text removes ----------
 function addTag(x, y){ snap(); const t = { id: Math.random().toString(36).slice(2, 9), text: '', x, y, note: true }; sk.tags.push(t); drawTags(); edit(t.id, true); }
