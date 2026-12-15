@@ -264,8 +264,15 @@ input{caret-color:var(--fg)}
 #tray .cap{font-size:11px;color:var(--dim)}
 @media (max-width:600px){#tray{bottom:126px;max-width:calc(100vw - 24px)}}
 #s4i{background:#fff}
-#s4i .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
-#s4i h2{font-size:clamp(24px,4.4vw,40px);font-weight:800;letter-spacing:-.03em;max-width:780px}
+/* the step-4 doorway mirrors sketch.html's #idea exactly, so the page change is invisible */
+#s4i h2{position:fixed;left:50%;top:46px;transform:translateX(-50%);max-width:min(640px,calc(100vw - 40px));text-align:center;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.3;view-transition-name:idea}
+#s4i h2 small{display:block;font-size:12px;font-weight:500;color:var(--dim);margin-bottom:4px;letter-spacing:0}
+@media (max-width:600px){#s4i h2{top:74px;font-size:16px}}
+.drawnow{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:13px 16px;border-radius:12px;background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700;font-size:15px;animation:rise .35s var(--ease)}
+.drawnow:hover{background:#d8d8d3}.drawnow[hidden]{display:none}
+.boot .screen{transition:none!important}
+.drawnow small{font-size:11px;font-weight:500;opacity:.6}
+#ideas .thumb{flex:none;width:72px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:var(--hand)}
 @media (prefers-reduced-motion:reduce){#stage,#s1 .wrap,#s3 .wrap{animation:none}.screen,.screen.past{scale:1}}
 /* a dark cursor of our own, so a white system pointer doesn't vanish on the white page */
 :root{--cur:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath d='M4 2.5v17l4.6-4.3 3 6.6 2.9-1.3-3-6.5h6.3z' fill='%231e1e1c' stroke='white' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3,default;--hand:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='6.5' fill='%231e1e1c' stroke='white' stroke-width='2'/%3E%3C/svg%3E") 11 11,pointer}
@@ -338,7 +345,7 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
   <ul id="ideas"></ul>
   <div class="foot"><button id="back2">← 더 뽑기</button><button id="copy">글로 복사</button></div>
 </div></section>
-<section id="s4i" class="screen" aria-label="그리기로 가는 중"><div class="wrap"><h2></h2></div></section>
+<section id="s4i" class="screen" aria-label="그리기로 가는 중"><h2><small></small><span></span></h2></section>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -868,22 +875,27 @@ let step = 0;
 const boards = () => { try { return JSON.parse(localStorage.getItem(BOARDS) || '[]'); } catch (e) { return []; } };
 const clean = () => ({ ...st, sel: null, nodes: st.nodes.map(({ _el, ...n }) => n) });
 // put the current board on the shelf; false (and nothing cleared) if storage is full
+const skKey = x => SK + '.' + x.id;
+const sketchesOf = ideas => Object.fromEntries((ideas || []).filter(x => x.id).map(x => [x.id, localStorage.getItem(skKey(x))]).filter(e => e[1]));
+const dropSketches = ideas => (ideas || []).forEach(x => x.id && localStorage.removeItem(skKey(x)));
+const thumbOf = x => { try { return JSON.parse(localStorage.getItem(skKey(x)) || '{}').thumb || null; } catch (e) { return null; } };
 function shelve(){
   if (!st.nodes.length) return true;
-  const list = boards(); list.unshift({ id: uid(), topic: root()?.text || '', at: Date.now(), map: clean(), sketch: localStorage.getItem(SK) });
+  const list = boards(); list.unshift({ id: uid(), topic: root()?.text || '', at: Date.now(), map: clean(), sketch: localStorage.getItem(SK), sketches: sketchesOf(st.ideas) });
   try { localStorage.setItem(BOARDS, JSON.stringify(list)); return true; } catch (e) { toast('저장 공간이 꽉 찼어요 — 지난 판을 몇 개 지워 주세요'); return false; }
 }
 function fresh(word){
   if (!shelve()) return;
-  st = { nodes: [], dropped: [], sel: null, picked: [], ideas: [] }; localStorage.removeItem(SK);
+  dropSketches(st.ideas); st = { nodes: [], dropped: [], sel: null, picked: [], ideas: [] }; localStorage.removeItem(SK);
   clearFrags(); [...$('#world').querySelectorAll('.node')].forEach(e => e.remove()); rt.clear();
   add(word, null); go(2);
 }
 function reopen(i){
   const list = boards(), b = list[i]; if (!b) return;
-  if (!st.nodes.length) {} else { const cur = { id: uid(), topic: root()?.text || '', at: Date.now(), map: clean(), sketch: localStorage.getItem(SK) }; list.splice(i, 1, cur); }
+  if (!st.nodes.length) {} else { const cur = { id: uid(), topic: root()?.text || '', at: Date.now(), map: clean(), sketch: localStorage.getItem(SK), sketches: sketchesOf(st.ideas) }; list.splice(i, 1, cur); }
   if (!st.nodes.length) list.splice(i, 1);
-  try { localStorage.setItem(BOARDS, JSON.stringify(list)); localStorage.setItem(KEY, JSON.stringify(b.map)); if (b.sketch) localStorage.setItem(SK, b.sketch); else localStorage.removeItem(SK); }
+  try { localStorage.setItem(BOARDS, JSON.stringify(list)); localStorage.setItem(KEY, JSON.stringify(b.map)); if (b.sketch) localStorage.setItem(SK, b.sketch); else localStorage.removeItem(SK);
+    dropSketches(st.ideas); Object.entries(b.sketches || {}).forEach(([id, v]) => localStorage.setItem(SK + '.' + id, v)); }
   catch (e) { toast('저장 공간이 꽉 찼어요'); return; }
   location.hash = '#2'; location.reload();
 }
@@ -970,7 +982,7 @@ function land(word, from){
 }
 
 // step 3
-let mix = [];
+let mix = [], lastNew = null;
 const jo = (w, withC, noC) => { const c = w.charCodeAt(w.length - 1) - 0xAC00; return w + (c >= 0 && c < 11172 && c % 28 ? withC : noC); };
 console.assert(jo('여행', '과', '와') === '여행과' && jo('빨래', '과', '와') === '빨래와', 'josa self-check');
 function renderS3(){
@@ -981,7 +993,7 @@ function renderS3(){
     b.setAttribute('aria-pressed', k >= 0); if (k >= 0) b.dataset.n = k + 1;
     b.textContent = n.text; const s = document.createElement('small'); s.textContent = pathOf(n).slice(0, -1).map(x => x.text).join(' → ') || '주제'; b.append(s);
     b.onclick = () => { const was = mix.length, at = new Map([...cards.children].map((c, j) => [ps[j]?.id, spot(c)]));
-      mix = mix.includes(n.id) ? mix.filter(x => x !== n.id) : [...mix, n.id].slice(-2); renderS3();
+      mix = mix.includes(n.id) ? mix.filter(x => x !== n.id) : [...mix, n.id].slice(-2); lastNew = null; renderS3();
       if (mix.length === 2) { $('#mix input')?.focus({ preventScroll: true });
         if (was < 2) $('#mix').querySelectorAll('h3 span').forEach((sp, j) => flyText(byId(mix[j]).text, at.get(mix[j]), spot(sp), { ms: 700, hide: sp, land: j ? () => { knock($('#mix'), 5); pulse($('#mix h3'), 1.06); } : null })); } };
     cards.append(b); });
@@ -993,8 +1005,13 @@ function renderS3(){
     const asks = [`${A.text}의 핵심을 ${B.text}에 옮기면?`, `${jo(A.text, '과', '와')} ${jo(B.text, '이', '가')} 한 장면에 있다면?`, `${A.text}의 약점을 ${jo(B.text, '이', '가')} 메운다면?`];
     const inp = m.querySelector('input');
     asks.forEach(q => { const b = document.createElement('button'); b.textContent = q; b.onclick = () => { inp.value = q.replace(/\?$/, ' → '); inp.focus(); }; m.querySelector('.asks').append(b); });
-    inp.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing || !inp.value.trim()) return;
-      st.ideas.unshift({ a: A.text, b: B.text, text: inp.value.trim(), star: true }); inp.value = ''; save(); renderIdeas(); knock($('#s3 .wrap'), 4); pulse($('#ideas li'), 1.05); };
+    const go4 = document.createElement('button'); go4.className = 'drawnow'; go4.innerHTML = '이걸로 그리기 → <small>Enter</small>'; m.append(go4);
+    const showGo = () => { go4.hidden = !st.ideas.some(y => y.id === lastNew) || !!inp.value.trim(); };
+    const drawNew = () => { const k = st.ideas.findIndex(y => y.id === lastNew); if (k >= 0) { st.ideas[k].star = true; save(); toSketch(k); } };
+    go4.onclick = drawNew; inp.addEventListener('input', showGo); showGo();
+    inp.onkeydown = e => { if (e.key !== 'Enter' || e.isComposing) return;
+      if (!inp.value.trim()) { if (lastNew) drawNew(); return; }
+      lastNew = uid(); st.ideas.unshift({ id: lastNew, a: A.text, b: B.text, text: inp.value.trim(), star: true }); inp.value = ''; save(); renderIdeas(); showGo(); knock($('#s3 .wrap'), 4); pulse($('#ideas li'), 1.05); };
   }
   renderIdeas();
 }
@@ -1003,6 +1020,7 @@ function renderIdeas(){
   if (!st.ideas.length) { ul.innerHTML = '<li class="empty" style="border:0">합친 아이디어가 여기 쌓여요.</li>'; return; }
   st.ideas.forEach((x, i) => { const li = document.createElement('li'); li.className = x.star ? 'on' : '';
     li.innerHTML = '<button class="star" aria-label="별표"></button><p><small></small><span></span></p><button class="draw">그리기 →</button>';
+    const th = x.id && thumbOf(x); if (th) { const im = new Image(); im.className = 'thumb'; im.alt = '스케치'; im.dataset.id = x.id; im.src = th; im.onclick = () => toSketch(i); li.querySelector('.draw').before(im); li.querySelector('.draw').textContent = '다시 그리기 →'; }
     const s = li.querySelector('.star'); s.textContent = x.star ? '★' : '☆'; s.setAttribute('aria-pressed', !!x.star);
     li.querySelector('small').textContent = `${x.a} × ${x.b}`; li.querySelector('span').textContent = x.text;
     s.onclick = () => { x.star = !x.star; save(); renderIdeas(); ul.children[i].querySelector('.star').classList.add('pop'); };
@@ -1011,16 +1029,15 @@ function renderIdeas(){
 }
 $('#back2').onclick = () => go(2);
 function toSketch(i){
-  const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2'), line = $('#ideas').children[i]?.querySelector('span');
-  if (still || !x || !line) { location.href = 'sketch.html?i=' + i; return; }
+  const x = st.ideas[i], s = $('#s4i'), h2 = s.querySelector('h2'), sp = h2.querySelector('span'), line = $('#ideas').children[i]?.querySelector('p span');
+  const url = 'sketch.html?id=' + encodeURIComponent(x?.id || '') + '&i=' + i;
+  if (still || !x || !line) { location.href = url; return; }
   const from = spot(line);
-  $('#s3').classList.add('past'); $('#s3').classList.remove('on'); h2.classList.remove('typed'); h2.textContent = x.text; s.classList.add('on');
-  flyText(x.text, from, spot(h2), { ms: 900, hide: h2 });
-  setTimeout(() => { const c = spot(h2), ph = innerWidth <= 600, top = ph ? 100 : 79, size = ph ? 16 : 20;   // sketch.html #idea span
-    h2.animate([{ translate: '0 0', scale: 1 }, { translate: `${innerWidth / 2 - c.x}px ${top - c.y}px`, scale: size / c.size }], { duration: 650, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' }); }, 1300);
-  setTimeout(() => location.href = 'sketch.html?i=' + i, 1950);
+  h2.querySelector('small').textContent = `${x.a} × ${x.b}`; sp.textContent = x.text;
+  $('#s3').classList.add('past'); $('#s3').classList.remove('on'); s.classList.add('on');
+  flyText(x.text, from, spot(sp), { ms: 700, hide: sp, land: () => location.href = url });
 }
-addEventListener('pageshow', e => { if (e.persisted) { $('#s4i').classList.remove('on'); $('#s4i h2').getAnimations().forEach(a => a.cancel()); go(3); } });
+addEventListener('pageshow', e => { if (e.persisted) { $('#s4i').classList.remove('on'); go(3); } });
 $('#copy').onclick = async () => {
   if (!st.nodes.length) return;
   const lines = []; const walk = (n, d) => { lines.push('  '.repeat(d) + '- ' + n.text); kids(n.id).forEach(k => walk(k, d + 1)); };
@@ -1066,7 +1083,19 @@ $('#out').onclick = () => go(1);
 render();
 if (byId(st.sel)) select(st.sel); else if (root()) centerOn(root()); else { cam.x = innerWidth * .38; cam.y = innerHeight * .45; applyCam(); }
 Object.assign(cam, tcam); requestAnimationFrame(frame);
+st.ideas.forEach(x => x.id ||= uid());
+if (st.ideas.length && localStorage.getItem(SK)) { const t = st.ideas.find(x => x.star) || st.ideas[0];
+  try { if (!localStorage.getItem(skKey(t))) localStorage.setItem(skKey(t), localStorage.getItem(SK)); localStorage.removeItem(SK); } catch (e) {} }
+save();
+// first paint lands on the right screen at once — no fade that lets the map show through
+document.documentElement.classList.add('boot'); requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('boot')));
 go(+location.hash.slice(1) || (st.nodes.length ? 2 : 1));
+// back from drawing: the sketch comes home as a thumbnail on its idea
+{ const id = sessionStorage.getItem('deepfield.drawn'); sessionStorage.removeItem('deepfield.drawn');
+  const img = id && step === 3 && $('#ideas').querySelector(`img[data-id="${id}"]`);
+  if (img && !still) setTimeout(() => { const r = img.getBoundingClientRect();
+    img.animate([{ translate: `${innerWidth / 2 - r.left - r.width / 2}px ${innerHeight / 2 - r.top - r.height / 2}px`, scale: 6, opacity: .2 }, { translate: '0 0', scale: 1, opacity: 1 }],
+      { duration: 800, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }).onfinish = () => pulse(img.closest('li'), 1.03); }, 250); }
 }
 </script>
 </body>

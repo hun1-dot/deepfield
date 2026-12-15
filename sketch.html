@@ -165,8 +165,12 @@ button:hover{background:#ffffff10;border-color:#ffffff55}
 <script>
 {
 const $ = s => document.querySelector(s);
-const MAP = 'deepfield.map.v1', KEY = 'deepfield.sketch.v1';
+const MAP = 'deepfield.map.v1';
 let map = {}; try { map = JSON.parse(localStorage.getItem(MAP) || '{}'); } catch (e) {}
+const ideas = map.ideas || [], qs = new URLSearchParams(location.search);
+// the idea being drawn: ?id= from step 3 (?i= from older links), else the first starred one — each idea keeps its own sketch
+const idea = ideas.find(y => y.id && y.id === qs.get('id')) || ideas[+qs.get('i')] || ideas.find(y => y.star) || ideas[0];
+const KEY = 'deepfield.sketch.v1' + (idea?.id ? '.' + idea.id : '');
 const nodes = map.nodes || [], byId = id => nodes.find(n => n.id === id);
 const pathOf = n => { const p = []; for (; n; n = byId(n.parent)) p.unshift(n); return p; };
 const picked = (map.picked || []).map(byId).filter(Boolean);
@@ -185,19 +189,19 @@ for (const n of picked) {
   h.textContent = n.text; t.className = 'trail'; t.textContent = pathOf(n).map(x => x.text).join(' → ');
   m.className = 'note'; m.textContent = n.memo || ''; side.append(h, t, m);
 }
-const ideas = map.ideas || [];
-// the idea being drawn: ?i= from step 3, else the first starred one
-{ const qi = +new URLSearchParams(location.search).get('i'), x = ideas[qi] || ideas.find(y => y.star) || ideas[0];
+{ const x = idea;
   if (x) { $('#idea').innerHTML = '<small></small><span></span>'; $('#idea small').textContent = `${x.a} × ${x.b}`; $('#idea span').textContent = x.text; } }
 $('#hint').textContent = '간단하게 — 네모·원·펜으로 모양, 글로 이름표';
-$('#done').onclick = () => { save(); location.href = 'index.html#3'; };
+// done: keep a small picture of the sketch for its idea row, then go home
+$('#done').onclick = () => { try { sk.thumb = compose(240).toDataURL('image/jpeg', .75); } catch (e) {} save();
+  if (idea?.id) sessionStorage.setItem('deepfield.drawn', idea.id); location.href = 'index.html#3'; };
 
 if (ideas.length) { const c = document.createElement('p'); c.className = 'cap'; c.style.marginTop = '18px'; c.textContent = '합친 아이디어'; side.append(c);
   for (const x of ideas) { const p = document.createElement('p'); p.className = 'idea'; p.textContent = `${x.a} × ${x.b} — ${x.text}`; side.append(p); } }
 
 // newly picked words land on the board in a loose ring the first time
 const placed = new Set(sk.tags.map(t => t.from).filter(Boolean));
-picked.filter(n => !placed.has(n.id)).forEach((n, i, a) => {
+picked.filter(n => !placed.has(n.id) && (!idea || n.text === idea.a || n.text === idea.b)).forEach((n, i, a) => {
   const ang = -Math.PI / 2 + i * 2 * Math.PI / Math.max(a.length, 1), R = Math.min(innerWidth, innerHeight) * .22;
   sk.tags.push({ id: Math.random().toString(36).slice(2, 9), from: n.id, text: n.text, x: innerWidth * .55 + Math.cos(ang) * R, y: innerHeight * .5 + Math.sin(ang) * R });
 });
@@ -525,13 +529,17 @@ const pointerGone = e => {
 };
 addEventListener('pointerup', pointerGone, true); addEventListener('pointercancel', pointerGone, true);
 
-$('#png').onclick = () => {
-  const d = devicePixelRatio || 1, out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height;
-  const o = out.getContext('2d'); o.fillStyle = '#0c0c0b'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0);
-  o.scale(d, d); o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillStyle = '#f2f2ee';
+// the board flattened (strokes + word tags) at width w
+function compose(w){
+  const d = devicePixelRatio || 1, k = w / cv.width, out = document.createElement('canvas'); out.width = w; out.height = Math.round(cv.height * k);
+  const o = out.getContext('2d'); o.fillStyle = '#0c0c0b'; o.fillRect(0, 0, out.width, out.height); o.drawImage(cv, 0, 0, out.width, out.height);
+  o.scale(d * k, d * k); o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillStyle = '#f2f2ee';
   for (const t of sk.tags) { o.font = `${t.note ? 500 : 700} ${t.note ? 15 : 17}px Pretendard, "Malgun Gothic", sans-serif`; o.fillText(t.text, t.x, t.y); }
+  return out;
+}
+$('#png').onclick = () => {
   const a = document.createElement('a'); a.download = 'deepfield-sketch.png';
-  try { a.href = out.toDataURL('image/png'); } catch (e) { alert('아이콘 하나가 저장을 막았어요 — 새로고침 후 다시 해보세요'); return; } a.click();
+  try { a.href = compose(cv.width).toDataURL('image/png'); } catch (e) { alert('아이콘 하나가 저장을 막았어요 — 새로고침 후 다시 해보세요'); return; } a.click();
 };
 repaint();
 }
