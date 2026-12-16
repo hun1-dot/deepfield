@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#ffffff"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>단어에서 아이디어 스케치까지</title>
+<title>eido — 단어에서 아이디어까지</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>if (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search)) document.documentElement.classList.add('touch')</script>
 <meta name="description" content="주제 하나를 쓰고, 몰입해서 단어를 뽑고, 좋은 것끼리 합쳐서, 간단한 아이디어 스케치까지.">
@@ -427,6 +427,7 @@ body.dark #weave input,body.dark #memo textarea,body.dark #duo input{background:
 #stage .frag.ask{border-color:#00000030}#stage .frag.ask.open{border-color:#00000070}#stage .frag:hover{background:none}
 #stage .idea p{color:#111;background:#fff;border:1px solid #ccc}
 </style>
+<script src="env.js"></script>
 </head>
 <body>
 <div id="stage"><canvas id="cv" aria-hidden="true"></canvas><div id="world"></div></div>
@@ -677,6 +678,7 @@ let nextGenAt = 0, genWaitUntil = 0;   // free tier: 1 reply per 45 s per IP
 setInterval(() => { const f = frags.find(f => f._k === 'wait'), s = Math.ceil((genWaitUntil - Date.now()) / 1000);
   if (f) f.querySelector('span').textContent = s > 0 ? `떠올리는 중… ${s}초` : '떠올리는 중…'; }, 500);
 const AIKEY = 'deepfield.aikey', AIMODEL = 'claude-haiku-5-5';
+if (window.DEEPFIELD_AIKEY && !localStorage.getItem(AIKEY)) localStorage.setItem(AIKEY, window.DEEPFIELD_AIKEY);   // preset from .env by server.js (exhibition PC)
 // shortcut: the key lives in this browser's localStorage and goes straight to the API, fine on the demo laptop; for a public launch, move it behind a small proxy
 async function claudeText(prompt){
   const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(20000),
